@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="27 112 514 645" width="514" height="645">
+<defs><clipPath id="elias-body"><path d="M33,710 L33,330 C33,250 45,200 95,188 C170,168 240,135 300,118 C410,128 498,200 498,330 L498,710 Q498,752 456,752 L75,752 Q33,752 33,710 Z"/></clipPath></defs><g clip-path="url(#elias-body)"><path d="M0,0 H660 V800 H0 Z" fill="#F8C17D"/><rect x="0" y="485" width="660" height="315" rx="0" fill="#DD4B18"/></g>
+<ellipse cx="180" cy="262" rx="45" ry="22" fill="#F2E2D1" transform="rotate(-10 180 262)"/>
+<ellipse cx="350" cy="258" rx="48" ry="22" fill="#F2E2D1" transform="rotate(8 350 258)"/>
+<g><ellipse cx="191" cy="327" rx="59" ry="57" fill="#FFFFFF"/><ellipse cx="336" cy="327" rx="59" ry="57" fill="#FFFFFF"/><circle cx="207" cy="327" r="40" fill="#0B0B0B"/><circle cx="320" cy="327" r="40" fill="#0B0B0B"/></g>
+<path d="M95,450 C100,410 160,395 230,400 L270,385 L305,400 C380,395 440,410 440,460 C445,490 415,500 410,500 L412,520 C415,560 380,600 340,605 C330,630 260,640 220,600 C180,605 120,590 110,560 C95,530 105,510 100,500 C85,490 90,470 95,450 Z" fill="#F3F4F1"/>
+<path d="M236,432 Q266.0,446 296,432" fill="none" stroke="#D0D0D0" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M345,725 C330,690 335,640 365,560 C375,585 380,600 392,600 C395,565 405,530 418,495 C445,530 470,570 478,610 C490,600 500,590 510,572 C540,620 545,690 515,725 Z" fill="#EA640D"/>
+<path d="M435,588 C460,620 482,650 480,678 C478,705 458,718 435,718 C410,718 390,705 388,678 C388,650 410,620 435,588 Z" fill="#FDC509"/>
+</svg>

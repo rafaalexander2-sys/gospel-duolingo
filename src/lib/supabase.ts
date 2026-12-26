@@ -32,6 +32,7 @@ export interface Perfil {
   email: string;
   personagem_tipo: "peregrino" | "profeta" | "guerreiro" | "sabia";
   personagem_cor: string;
+  avatar?: unknown; // lido só por avatarDoPerfil, que valida cada campo
   xp: number;
   talentos: number;
   sequencia: number;

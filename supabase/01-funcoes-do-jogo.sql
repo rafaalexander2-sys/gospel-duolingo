@@ -2,6 +2,12 @@
 -- Aplicar ANTES de publicar o código novo. Depois do deploy, aplicar a parte 2.
 -- Os pontos passam a ser calculados aqui, e não mais no aparelho do jogador.
 
+-- Aparência do avatar (pele, cabelo, roupa, detalhes, companheiro). Só guarda ids; o app valida ao desenhar.
+alter table public.perfis add column if not exists avatar jsonb;
+alter table public.perfis drop constraint if exists perfis_avatar_valido;
+alter table public.perfis add constraint perfis_avatar_valido
+  check (avatar is null or (jsonb_typeof(avatar) = 'object' and length(avatar::text) <= 1000));
+
 create or replace function public.hoje_brasil()
 returns date language sql stable set search_path = '' as $$
   select (now() at time zone 'America/Sao_Paulo')::date;

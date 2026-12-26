@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="45 48 510 510" width="510" height="510">
+<rect x="165" y="450" width="80" height="98" rx="26" fill="#F5B21A"/><rect x="355" y="450" width="80" height="98" rx="26" fill="#F5B21A"/>
+<circle cx="454.6" cy="326.1" r="72" fill="#E06A0E"/><circle cx="413.3" cy="397.9" r="72" fill="#E06A0E"/><circle cx="341.7" cy="439.5" r="72" fill="#E06A0E"/><circle cx="258.9" cy="439.6" r="72" fill="#E06A0E"/><circle cx="187.1" cy="398.3" r="72" fill="#E06A0E"/><circle cx="145.5" cy="326.7" r="72" fill="#E06A0E"/><circle cx="145.4" cy="243.9" r="72" fill="#E06A0E"/><circle cx="186.7" cy="172.1" r="72" fill="#E06A0E"/><circle cx="258.3" cy="130.5" r="72" fill="#E06A0E"/><circle cx="341.1" cy="130.4" r="72" fill="#E06A0E"/><circle cx="412.9" cy="171.7" r="72" fill="#E06A0E"/><circle cx="454.5" cy="243.3" r="72" fill="#E06A0E"/><circle cx="300" cy="285" r="180" fill="#E06A0E"/>
+<circle cx="448.8" cy="319.6" r="68" fill="#EE7F14"/><circle cx="409.1" cy="388.7" r="68" fill="#EE7F14"/><circle cx="340.1" cy="428.7" r="68" fill="#EE7F14"/><circle cx="260.4" cy="428.8" r="68" fill="#EE7F14"/><circle cx="191.3" cy="389.1" r="68" fill="#EE7F14"/><circle cx="151.3" cy="320.1" r="68" fill="#EE7F14"/><circle cx="151.2" cy="240.4" r="68" fill="#EE7F14"/><circle cx="190.9" cy="171.3" r="68" fill="#EE7F14"/><circle cx="259.9" cy="131.3" r="68" fill="#EE7F14"/><circle cx="339.6" cy="131.2" r="68" fill="#EE7F14"/><circle cx="408.7" cy="170.9" r="68" fill="#EE7F14"/><circle cx="448.7" cy="239.9" r="68" fill="#EE7F14"/><circle cx="300" cy="280" r="172" fill="#EE7F14"/>
+<circle cx="168" cy="150" r="44" fill="#F8BD18"/><circle cx="432" cy="150" r="44" fill="#F8BD18"/><circle cx="168" cy="154" r="24" fill="#EEA414"/><circle cx="432" cy="154" r="24" fill="#EEA414"/>
+<ellipse cx="300" cy="300" rx="160" ry="152" fill="#F8BD18"/>
+<ellipse cx="300" cy="358" rx="92" ry="68" fill="#FAD15A"/>
+<ellipse cx="244" cy="255" rx="17" ry="21" fill="#0B0B0B"/><ellipse cx="358" cy="255" rx="17" ry="21" fill="#0B0B0B"/>
+<path d="M270,292 Q300,284 330,292 Q325,320 300,334 Q275,320 270,292 Z" fill="#0B0B0B"/>
+<path d="M300,334 L300,348 M254,362 Q278,382 300,348 Q322,382 346,362" fill="none" stroke="#0B0B0B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

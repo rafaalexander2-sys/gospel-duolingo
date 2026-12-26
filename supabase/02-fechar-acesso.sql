@@ -20,9 +20,9 @@ create policy "missoes_ler_proprias" on public.missoes_diarias for select to aut
 
 revoke all on public.perfis, public.progresso, public.missoes_diarias from anon, authenticated;
 -- Tudo que o ranking usa. O email fica de fora.
-grant select (id, nome, xp, talentos, sequencia, personagem_tipo, personagem_cor) on public.perfis to authenticated;
+grant select (id, nome, xp, talentos, sequencia, personagem_tipo, personagem_cor, avatar) on public.perfis to authenticated;
 -- O jogador só edita a própria aparência.
-grant update (personagem_tipo, personagem_cor) on public.perfis to authenticated;
+grant update (avatar) on public.perfis to authenticated;
 grant select on public.progresso, public.missoes_diarias to authenticated;
 
 alter function public.is_admin() set search_path = '';

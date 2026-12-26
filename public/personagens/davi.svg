@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="46 134 568 729" width="568" height="729">
+<g><circle cx="135" cy="240" r="52" fill="#512F11"/><circle cx="225" cy="200" r="57" fill="#512F11"/><circle cx="335" cy="198" r="58" fill="#512F11"/><circle cx="428" cy="240" r="50" fill="#512F11"/><rect x="100" y="228" width="362" height="62" rx="45" fill="#512F11"/></g>
+<defs><clipPath id="davi-body"><path d="M52,828 L52,320 A30,30 0 0 1 82,290 L480,290 A30,30 0 0 1 510,320 L510,828 A30,30 0 0 1 480,858 L82,858 A30,30 0 0 1 52,828 Z"/></clipPath></defs><g clip-path="url(#davi-body)"><path d="M0,0 H660 V900 H0 Z" fill="#F8C17D"/><rect x="0" y="575" width="660" height="325" rx="0" fill="#34802B"/><path d="M10,872 L540,560" fill="none" stroke="#805724" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="57" y="258" width="451" height="74" rx="32" fill="#327D2B"/>
+<g><ellipse cx="208" cy="418" rx="57" ry="57" fill="#FFFFFF"/><ellipse cx="352" cy="418" rx="57" ry="57" fill="#FFFFFF"/><circle cx="224" cy="418" r="40" fill="#0B0B0B"/><circle cx="336" cy="418" r="40" fill="#0B0B0B"/></g>
+<path d="M250,502 Q282.0,532 314,502" fill="none" stroke="#784317" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="447" cy="712" rx="43" ry="72" fill="#F7BE7A"/>
+<path d="M470,680 C480,650 518,638 545,654 C572,648 602,670 607,702 C614,742 598,788 560,800 C530,808 495,800 472,786 C455,760 456,712 470,680 Z" fill="#787878"/>
+</svg>

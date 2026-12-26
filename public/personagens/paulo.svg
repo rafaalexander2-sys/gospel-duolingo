@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="62 86 640 671" width="640" height="671">
+<defs><clipPath id="paulo-body"><path d="M68,722 L68,282 A222,190 0 0 1 290,92 L290,92 A222,190 0 0 1 512,282 L512,722 A30,30 0 0 1 482,752 L98,752 A30,30 0 0 1 68,722 Z"/></clipPath></defs><g clip-path="url(#paulo-body)"><path d="M0,0 H760 V800 H0 Z" fill="#F8C17D"/><path d="M68,420 C120,425 200,445 290,450 C380,455 460,450 512,445 L512,800 L68,800 Z" fill="#C52F10"/><path d="M20,400 L480,790" fill="none" stroke="#814213" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M150,450 C150,420 175,398 215,398 C245,398 268,405 290,412 C312,402 335,395 365,395 C400,395 422,420 420,455 C420,500 400,530 370,540 C345,550 315,555 290,555 C255,555 220,548 195,538 C165,525 150,490 150,450 Z" fill="#4F2F15"/>
+<path d="M266,438 Q289,464 312,438 Z" fill="#33200F"/>
+<g><ellipse cx="220" cy="340" rx="58" ry="53" fill="#FFFFFF"/><ellipse cx="360" cy="340" rx="58" ry="53" fill="#FFFFFF"/><circle cx="235" cy="340" r="40" fill="#0B0B0B"/><circle cx="345" cy="340" r="40" fill="#0B0B0B"/></g>
+<ellipse cx="533" cy="633" rx="78" ry="58" fill="#E9A565"/>
+<path d="M668,222 L697,305 L597,550 L542,538 L606,285 Z" fill="#BBB9B7"/>
+<path d="M668,222 L606,285 L542,538 L570,544 L650,292 Z" fill="#A3A2A1"/>
+<rect x="486" y="555" width="175" height="30" rx="12" fill="#878789" transform="rotate(17.6 573 570)"/>
+<path d="M550,585 L530,682" fill="none" stroke="#8A4E19" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

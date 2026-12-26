@@ -4,8 +4,8 @@
   "description": "Uma jornada épica pela Palavra de Deus",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#e8dfc8",
-  "theme_color": "#2c1505",
+  "background_color": "#0A1730",
+  "theme_color": "#0A1730",
   "orientation": "portrait",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },

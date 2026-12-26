@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 146 669 729" width="669" height="729">
+<path d="M548,852 L548,400 C548,335 595,305 640,305 C680,305 702,340 702,375 C702,410 678,430 652,426 C632,422 628,402 640,396" fill="none" stroke="#855020" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+<defs><clipPath id="moises-body"><path d="M62,828 L62,352 A200,200 0 0 1 262,152 L322,152 A200,200 0 0 1 522,352 L522,828 A30,30 0 0 1 492,858 L92,858 A30,30 0 0 1 62,828 Z"/></clipPath></defs><g clip-path="url(#moises-body)"><path d="M0,0 H760 V900 H0 Z" fill="#BDB7B0"/><rect x="0" y="575" width="760" height="325" rx="0" fill="#9D6020"/><rect x="0" y="738" width="760" height="64" rx="0" fill="#7B4815"/><rect x="128" y="802" width="332" height="98" rx="0" fill="#AA7032"/></g>
+<path d="M112,470 L112,420 C112,330 200,302 250,296 C275,292 290,286 295,274 C300,286 315,292 340,296 C390,302 478,330 478,420 L478,470 Z" fill="#F8C17D"/>
+<path d="M118,468 C170,452 230,452 262,455 C278,456 290,450 295,440 C300,450 312,456 328,455 C360,452 420,452 472,468 L472,692 C472,720 450,740 422,740 L170,740 C140,740 120,720 120,692 Z" fill="#F0EEED"/>
+<g><ellipse cx="219" cy="403" rx="56" ry="57" fill="#FFFFFF"/><ellipse cx="368" cy="403" rx="56" ry="57" fill="#FFFFFF"/><circle cx="237" cy="403" r="40" fill="#0B0B0B"/><circle cx="350" cy="403" r="40" fill="#0B0B0B"/></g>
+<path d="M266,513 Q295,540 324,513 Q295,522 266,513 Z" fill="#D0CECA"/>
+</svg>

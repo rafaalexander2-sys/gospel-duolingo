@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="49 26 543 729" width="543" height="729">
+<defs><clipPath id="samuel-body"><path d="M55,705 L55,320 A230,200 0 0 1 285,120 L285,120 A230,200 0 0 1 515,320 L515,705 A45,45 0 0 1 470,750 L100,750 A45,45 0 0 1 55,705 Z"/></clipPath></defs><g clip-path="url(#samuel-body)"><path d="M0,0 H640 V800 H0 Z" fill="#F8C17D"/><rect x="0" y="482" width="640" height="318" rx="0" fill="#278D8F"/><path d="M20,490 L520,760" fill="none" stroke="#BF6A10" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g><circle cx="215" cy="118" r="40" fill="#F0F0EE"/><circle cx="280" cy="82" r="50" fill="#F0F0EE"/><circle cx="348" cy="114" r="42" fill="#F0F0EE"/></g><ellipse cx="282" cy="135" rx="92" ry="36" fill="#F0F0EE"/>
+<g><ellipse cx="208" cy="335" rx="57" ry="57" fill="#FFFFFF"/><ellipse cx="356" cy="335" rx="57" ry="57" fill="#FFFFFF"/><circle cx="224" cy="335" r="40" fill="#0B0B0B"/><circle cx="340" cy="335" r="40" fill="#0B0B0B"/></g>
+<path d="M248,410 Q280.5,440 313,410" fill="none" stroke="#60340D" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M455,610 C490,570 540,560 570,590 C592,612 592,652 570,672 C550,690 515,690 498,675 C480,660 465,640 455,610 Z" fill="#76491B"/>
+<path d="M395,585 L432,528 L512,600 L420,672 Z" fill="#F7BD04"/>
+<path d="M395,585 L432,528 L452,598 L420,672 Z" fill="#D78F1B"/>
+</svg>

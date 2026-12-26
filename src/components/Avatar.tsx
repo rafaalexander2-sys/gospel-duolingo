@@ -1,0 +1,74 @@
+import { PECAS_AVATAR } from "@/lib/avatarPecas";
+import {
+  CORES_CABELO, CORES_ROUPA, PELES, DETALHES, equipamento, type Avatar,
+} from "@/lib/avatar";
+import type { ArmaduraPecas } from "@/lib/supabase";
+
+function escurecer(hex: string, fator: number) {
+  return "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * fator).toString(16).padStart(2, "0")).join("");
+}
+
+const NA_CABECA = "faixa_dourada";
+
+function montarCamadas(a: Avatar, armadura: ArmaduraPecas, nivel: number): string {
+  const eq = a.usarArmadura ? equipamento(armadura, nivel) : {};
+  const versao = nivel >= 40 ? 40 : 30;
+  const pele = PELES.find(p => p.id === a.pele)!;
+  const roupa = CORES_ROUPA.find(c => c.id === a.corRoupa)!.hex;
+  const usaDetalhe = (id: string) => (a.detalhes as string[]).includes(id);
+
+  const camadas = [
+    eq.couraca && "capa_azul",
+    !eq.capacete && `cabelo_${a.cabelo}_tras`,
+    usaDetalhe("cajado") && !eq.escudo && !eq.couraca && "cajado",
+    "sapato", "calca", "base",
+    ...(eq.couraca
+      ? [`armadura_corpo_${versao}`]
+      : [
+          `roupa_${a.roupa}`,
+          ...DETALHES.filter(d => d.id !== "cajado" && d.id !== NA_CABECA && usaDetalhe(d.id)).map(d => d.id),
+          eq.cinto && !usaDetalhe("cinto_couro") && "cinto_couro",
+        ]),
+    eq.calcados && `pernas_armadura_${versao}`,
+    !eq.capacete && `cabelo_${a.cabelo}_frente`,
+    !eq.capacete && usaDetalhe(NA_CABECA) && NA_CABECA,
+    eq.capacete && `capacete_${versao}`,
+    eq.espada && `espada_${versao}`,
+    eq.escudo && "escudo_cruz",
+  ];
+
+  const cores: Record<string, string> = {
+    pele: pele.hex, boca: pele.boca,
+    cabelo: CORES_CABELO.find(c => c.id === a.corCabelo)!.hex,
+    roupa, roupaSombra: escurecer(roupa, 0.89), roupaGola: escurecer(roupa, 0.84),
+    calca: a.corRoupa === "azul" ? "#22232A" : "#1E4FA6", sapato: "#E9E9EC",
+  };
+  return camadas
+    .map(c => (c && PECAS_AVATAR[c]) || "")
+    .join("")
+    .replace(/\{(\w+)\}/g, (_, c) => cores[c]);
+}
+
+export function AvatarSvg({ avatar, armadura = {}, nivel = 1, altura = 80, rosto = false }: {
+  avatar: Avatar; armadura?: ArmaduraPecas; nivel?: number; altura?: number; rosto?: boolean;
+}) {
+  const caixa = rosto ? "-26 -50 606 606" : "-40 -110 700 980";
+  return (
+    <svg
+      viewBox={caixa} height={altura} width={Math.round(altura * (rosto ? 1 : 700 / 980))}
+      role="img" aria-label="Avatar" style={{ display: "block", flexShrink: 0 }}
+      dangerouslySetInnerHTML={{ __html: montarCamadas(avatar, armadura, nivel) }}
+    />
+  );
+}
+
+// Rosto dentro de um círculo, para barras, listas e quiz
+export function AvatarRosto({ size = 40, ...resto }: {
+  avatar: Avatar; armadura?: ArmaduraPecas; nivel?: number; size?: number;
+}) {
+  return (
+    <span style={{ width: size, height: size, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", background: "linear-gradient(160deg, #6FB4FF, #3767C9)" }}>
+      <AvatarSvg {...resto} altura={size} rosto />
+    </span>
+  );
+}

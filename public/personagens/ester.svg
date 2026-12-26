@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="39 26 466 731" width="466" height="731">
+<defs><clipPath id="ester-body"><path d="M45,712 L45,275 A150,115 0 0 1 195,160 L350,160 A150,115 0 0 1 500,275 L500,712 A40,40 0 0 1 460,752 L85,752 A40,40 0 0 1 45,712 Z"/></clipPath></defs><g clip-path="url(#ester-body)"><path d="M0,0 H660 V800 H0 Z" fill="#1C1C1C"/><rect x="0" y="492" width="660" height="308" rx="0" fill="#6F3998"/><path d="M175,492 L380,492 L292,612 L255,612 Z" fill="#FDC605"/><path d="M30,630 C150,610 400,606 520,628 L520,684 C400,662 150,662 30,684 Z" fill="#FDC605"/></g>
+<path d="M90,350 C150,335 230,300 275,235 C320,300 400,335 462,350 L462,410 C462,455 425,492 380,492 L170,492 C128,492 90,455 90,410 Z" fill="#F8C17D"/>
+<g><ellipse cx="204" cy="357" rx="60" ry="57" fill="#FFFFFF"/><ellipse cx="346" cy="357" rx="60" ry="57" fill="#FFFFFF"/><circle cx="217" cy="357" r="40" fill="#0B0B0B"/><circle cx="333" cy="357" r="40" fill="#0B0B0B"/></g>
+<path d="M78,218 L95,175 C110,140 160,110 215,100 C235,62 255,42 275,32 C295,42 315,62 335,100 C390,110 440,140 458,178 L470,215 C400,182 340,166 275,166 C210,166 150,182 78,218 Z" fill="#FBC605"/>
+<ellipse cx="275" cy="110" rx="26" ry="36" fill="#EB4B98"/>
+</svg>

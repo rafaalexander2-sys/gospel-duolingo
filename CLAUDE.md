@@ -9,7 +9,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 - **Navegação**: estado `tela` (useState) com renderização condicional — não usa rotas do Next.js
 - **Banco**: Supabase com RLS. Tabelas: `perfis`, `progresso`, `missoes_diarias`
 - **Estado local**: localStorage para etapas (`gq_etapas`) e missões (`gq_missoes`)
-- **Tema**: claro e moderno (Verbum DS) — tokens no objeto `DS` no topo de `page.tsx`
+- **Tema**: escuro, azul marinho com dourado. Tokens no objeto `DS` no topo de `page.tsx` e nas variáveis de `globals.css` (manter os dois iguais)
 - **Sons**: Web Audio API procedural em `src/lib/sounds.ts` (sem arquivos de áudio)
 - **Pontuação**: Maná — nome de exibição do XP (variável interna continua `xp`). Nível = xp / 500 + 1. Talentos = moeda. Lógica em `src/lib/gameEngine.ts`
 
@@ -89,6 +89,17 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
+### [2026-12-26] Avatares em camadas e novo visual
+
+- Avatar montado em camadas SVG: desenhos em `src/lib/avatarPecas.ts` (gerado a partir dos SVGs da pasta de design, não editar à mão), opções e validação em `src/lib/avatar.ts`, desenho em `src/components/Avatar.tsx`
+- O avatar veste as peças da armadura conquistadas. Nível 20 ganha o escudo, nível 30 a armadura completa, nível 40 a versão dourada
+- Coluna `avatar` (jsonb) em `perfis`, criada em `01-funcoes-do-jogo.sql`. Sempre ler com `avatarDoPerfil`, que só aceita ids conhecidos. Visitante guarda em `gq_avatar_demo`
+- `personagem_tipo` e `personagem_cor` ficaram só para dar um avatar inicial a contas antigas
+- Imagens: `public/personagens` (bíblicos), `public/companheiros`, `public/icones` (Maná, Talentos e peças da armadura)
+- Personagem de cada capítulo no mapa: `PERSONAGEM_DO_CAPITULO` em `page.tsx`; sem entrada, aparece o emoji do capítulo
+
+---
+
 ## Ideias de novas trilhas
 
 - **Heróis da Fé**
@@ -96,8 +107,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ## Pendências / próximos passos conhecidos
 
-- Personagens do jogador (Peregrino, Profeta, Guerreiro, Sábia) ainda são SVG em código — aguardando PNGs no estilo do `public/jesus.png` (`peregrino.png`, `profeta.png`, `guerreiro.png`, `sabia.png` em `public/`)
-
+- Curva de níveis: acertar tudo hoje dá cerca de 5.600 Maná (nível 12), então os títulos dos níveis 20, 30 e 40 ainda são quase inalcançáveis
 - Modo Arena (PvP) referenciado na Couraça da Justiça — não implementado ainda
 - `SlotAnuncio` é placeholder — integração de anúncios não feita
 - Etapas e o texto das reflexões ficam só no localStorage (a conclusão da missão do dia já vai para o Supabase)

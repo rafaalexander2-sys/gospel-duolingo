@@ -1,3 +1,4 @@
+import type { Avatar } from "@/lib/avatar";
 import { supabase, Perfil, ArmaduraPecas } from "./supabase";
 
 export const VIDAS_MAX = 5;
@@ -185,19 +186,19 @@ export async function carregarProgresso(userId: string) {
   return data ?? [];
 }
 
-export async function salvarPersonagem(userId: string, updates: Pick<Perfil, "personagem_tipo" | "personagem_cor">): Promise<boolean> {
-  const { error } = await supabase.from("perfis").update(updates).eq("id", userId);
+export async function salvarAvatar(userId: string, avatar: Avatar): Promise<boolean> {
+  const { error } = await supabase.from("perfis").update({ avatar }).eq("id", userId);
   return !error;
 }
 
 // ── Ranking & Admin ────────────────────────────────────────────────
 
-export type PerfilRanking = Pick<Perfil, "id" | "nome" | "xp" | "talentos" | "sequencia" | "personagem_tipo" | "personagem_cor">;
+export type PerfilRanking = Pick<Perfil, "id" | "nome" | "xp" | "talentos" | "sequencia" | "personagem_tipo" | "personagem_cor" | "avatar">;
 
 export async function carregarRanking(limit = 50): Promise<PerfilRanking[]> {
   const { data } = await supabase
     .from("perfis")
-    .select("id, nome, xp, talentos, sequencia, personagem_tipo, personagem_cor")
+    .select("id, nome, xp, talentos, sequencia, personagem_tipo, personagem_cor, avatar")
     .order("xp", { ascending: false })
     .limit(limit);
   return (data ?? []) as PerfilRanking[];
