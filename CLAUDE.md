@@ -81,8 +81,8 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 ### [2026-12-26] Pontos no banco, modo visitante e correções
 
 - SQL em `supabase/`, na ordem: `00`, `00b`, `01-funcoes-do-jogo.sql` e `02-fechar-acesso.sql`. **Todos já executados no Supabase em 2026-12-26**
-- Maná, Talentos, vidas, armadura e progresso são gravados só pelas funções do banco (`iniciar_sessao`, `perder_vida`, `concluir_quiz`, `concluir_missao`). Nunca atualizar `perfis` direto pelo app
-- Trilha, capítulo ou missão nova exige atualizar as validações em `concluir_quiz` / `concluir_missao`
+- Maná, Talentos, vidas, armadura e progresso são gravados só pelas funções do banco (`iniciar_sessao`, `perder_vida`, `concluir_etapa`, `concluir_missao`). Nunca atualizar `perfis` direto pelo app
+- Trilha, capítulo ou missão nova exige atualizar as validações em `concluir_etapa` / `concluir_missao`
 - Visitante (`ID_DEMO`) não grava no banco; progresso local em chaves `_demo`
 - Vida é descontada na hora do erro; refazer etapa não reduz avanço; o ✕ do quiz sai sem concluir
 - Datas de missão e sequência usam o fuso de São Paulo
@@ -100,6 +100,14 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
+### [2026-12-26] Quiz repetido e etapas na conta
+
+- Primeira vez paga o valor cheio. Repetir paga só o que melhorou em relação ao recorde, no mínimo 10 de Maná. A regra existe em dois lugares que precisam ficar iguais: `ganhoDoQuiz` (`gameEngine.ts`) e `concluir_etapa` (banco)
+- Recordes por etapa na tabela `etapas_concluidas`. Capítulo sem etapas usa etapa 0. Visitante usa `gq_recordes_demo`
+- SQL: `03-quiz-repetido.sql` antes do deploy, `04-desligar-funcao-antiga.sql` depois
+
+---
+
 ## Ideias de novas trilhas
 
 - **Heróis da Fé**
@@ -107,7 +115,6 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ## Pendências / próximos passos conhecidos
 
-- Refazer um quiz paga o Maná inteiro de novo, sem limite: dá para subir de nível e no ranking repetindo a mesma etapa
 - Modo Arena (PvP) referenciado na Couraça da Justiça — não implementado ainda
 - `SlotAnuncio` é placeholder — integração de anúncios não feita
-- Etapas e o texto das reflexões ficam só no localStorage (a conclusão da missão do dia já vai para o Supabase)
+- O texto das reflexões fica só no localStorage (a conclusão da missão do dia já vai para o Supabase)

@@ -6,11 +6,10 @@ import { novoTestamento } from "@/data/novo-testamento";
 import { jornadaJesus } from "@/data/jornada-jesus";
 import { supabase, supabaseConfigured, Perfil } from "@/lib/supabase";
 import {
-  VIDAS_MAX, XP_QUESTAO_CERTA, TALENTOS_QUESTAO_CERTA,
-  TALENTOS_CAPITULO_COMPLETO, PECAS_ARMADURA,
+  VIDAS_MAX, XP_REPETICAO, PECAS_ARMADURA, ganhoDoQuiz,
   calcularVidasAtuais, minutosProxVida,
-  descontarVida, hojeBrasil, iniciarSessao, perderVida, concluirQuiz, concluirMissao,
-  carregarProgresso, carregarMissaoDoDia, salvarAvatar, verificarArmaduraDesbloqueios,
+  descontarVida, hojeBrasil, iniciarSessao, perderVida, concluirEtapa, concluirMissao,
+  carregarProgresso, carregarEtapas, carregarMissaoDoDia, salvarAvatar, verificarArmaduraDesbloqueios,
   carregarRanking, carregarTodosPerfis, resetarPerfilAdmin,
   type PerfilRanking, type PerfilAdmin,
 } from "@/lib/gameEngine";
@@ -57,7 +56,18 @@ function criarPerfilDemo(): Perfil {
 }
 
 // Visitante e conta logada guardam o progresso local em chaves separadas
-const chaveLocal = (base: "gq_etapas" | "gq_missoes", perfilId: string) => perfilId === ID_DEMO ? `${base}_demo` : base;
+const chaveLocal = (base: "gq_etapas" | "gq_missoes" | "gq_recordes", perfilId: string) => perfilId === ID_DEMO ? `${base}_demo` : base;
+
+// Etapas feitas por capítulo. Junta o que está na conta com o que ficou só no aparelho antes de existir no banco.
+function contarEtapas(recordes: Record<string, number>, local: Record<string, number>) {
+  const total = { ...local };
+  for (const chave of Object.keys(recordes)) {
+    const corte = chave.lastIndexOf("_");
+    const capitulo = chave.slice(0, corte);
+    total[capitulo] = Math.max(total[capitulo] ?? 0, Number(chave.slice(corte + 1)) + 1);
+  }
+  return total;
+}
 
 function lerLocal<T>(chave: string, padrao: T): T {
   try {
@@ -1498,12 +1508,13 @@ function TelaEtapas({
 
 // ── Tela QUIZ ─────────────────────────────────────────────────────
 function TelaQuiz({
-  capitulo, trilha, perfil, vidas, questoes: questoesProp,
+  capitulo, trilha, perfil, vidas, questoes: questoesProp, recorde,
   onConcluir, onPerderVida, onSemVidas, onFechar,
 }: {
   capitulo: Capitulo; trilha: Trilha; perfil: Perfil; vidas: number;
   questoes?: Questao[];
-  onConcluir: (acertos: number, xpGanho: number, talentosGanho: number) => void;
+  recorde?: number;
+  onConcluir: (acertos: number) => void;
   onPerderVida: () => void;
   onSemVidas: () => void;
   onFechar: () => void;
@@ -1514,8 +1525,7 @@ function TelaQuiz({
   const [confirmada, setConfirmada] = useState(false);
   const [acertos, setAcertos] = useState(0);
   const [vidasRestantes, setVidasRestantes] = useState(vidas);
-  const [xpGanho, setXpGanho] = useState(0);
-  const [talentosGanho, setTalentosGanho] = useState(0);
+  const xpGanho = ganhoDoQuiz(acertos, questoesPrincipais.length, recorde).xp;
   const [feedback, setFeedback] = useState<{ certa: boolean; explicacao: string } | null>(null);
   const [pistaIdx, setPistaIdx] = useState(1);
   const [ordemToque, setOrdemToque] = useState<number[]>([]);
@@ -1572,7 +1582,7 @@ function TelaQuiz({
       setConfirmada(true); setSelecionada(ordemCorreta[0]);
       if (certa) {
         sfxAcerto();
-        if (!isReview) { setAcertos(a => a + 1); setXpGanho(x => x + XP_QUESTAO_CERTA); setTalentosGanho(t => t + TALENTOS_QUESTAO_CERTA); }
+        if (!isReview) { setAcertos(a => a + 1); }
       } else {
         sfxErro();
         if (!isReview) {
@@ -1589,7 +1599,7 @@ function TelaQuiz({
     setConfirmada(true);
     if (certa) {
       sfxAcerto();
-      if (!isReview) { setAcertos(a => a + 1); setXpGanho(x => x + XP_QUESTAO_CERTA); setTalentosGanho(t => t + TALENTOS_QUESTAO_CERTA); }
+      if (!isReview) { setAcertos(a => a + 1); }
     } else {
       sfxErro();
       if (!isReview) {
@@ -1607,7 +1617,7 @@ function TelaQuiz({
     if (isReview) {
       if (reviewIdx + 1 >= reviewList.length) {
         sfxCapituloCompleto();
-        onConcluir(acertos, xpGanho, talentosGanho);
+        onConcluir(acertos);
       } else { setReviewIdx(i => i + 1); }
       return;
     }
@@ -1617,9 +1627,8 @@ function TelaQuiz({
         sfxRevisao();
         setReviewList(erros); setReviewIdx(0); setPhase("review-intro");
       } else {
-        const bonus = acertos === questoesPrincipais.length ? 50 : 0;
         sfxCapituloCompleto();
-        onConcluir(acertos, xpGanho + bonus, talentosGanho + (acertos === questoesPrincipais.length ? TALENTOS_CAPITULO_COMPLETO : 0));
+        onConcluir(acertos);
       }
     } else { setIdx(i => i + 1); }
   }
@@ -1912,18 +1921,17 @@ function TelaQuiz({
 
 // ── Tela RESULTADO ────────────────────────────────────────────────
 function TelaResultado({
-  capitulo, acertos, total, xpGanho, talentosGanho, novasPecas, streakDias,
+  capitulo, acertos, total, xpGanho, talentosGanho, repetido, novasPecas, streakDias,
   onReiniciar, onVoltar,
 }: {
   capitulo: Capitulo; acertos: number; total: number;
-  xpGanho: number; talentosGanho: number;
+  xpGanho: number; talentosGanho: number; repetido: boolean;
   novasPecas: string[]; streakDias?: number;
   onReiniciar: () => void; onVoltar: () => void;
 }) {
   const pct = Math.round((acertos / total) * 100);
   const perfeito = acertos === total;
   const [step, setStep] = useState<"pontos" | "ofensiva" | "arca" | "fim">("pontos");
-  const arcaBonus = talentosGanho + 15;
 
   if (step === "pontos") return (
     <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", alignItems: "center", padding: "20px" }}>
@@ -1952,6 +1960,12 @@ function TelaResultado({
             </div>
           </div>
 
+          {repetido && (
+            <p style={{ fontSize: "13px", color: DS.t1, lineHeight: 1.5, marginBottom: "18px" }}>
+              {xpGanho > XP_REPETICAO ? "Você bateu seu recorde e ganhou a diferença." : perfeito ? "Você já tinha feito este quiz. Faça um novo para ganhar mais Maná." : "Você já tinha feito este quiz. Acerte mais do que antes ou faça um novo para ganhar mais Maná."}
+            </p>
+          )}
+
           {novasPecas.length > 0 && (
             <div style={{ background: DS.blueTint, border: `1.5px solid ${DS.blueLt}`, borderRadius: "12px", padding: "14px", marginBottom: "16px" }}>
               <p style={{ fontSize: "12px", fontWeight: 700, color: DS.blue, marginBottom: "8px" }}>✦ ARMADURA DESBLOQUEADA ✦</p>
@@ -1970,9 +1984,9 @@ function TelaResultado({
             </div>
           )}
 
-          <button onClick={() => setStep("ofensiva")} className="btn-primary"
+          <button onClick={() => talentosGanho > 0 ? setStep("ofensiva") : onVoltar()} className="btn-primary"
             style={{ width: "100%", padding: "13px", fontSize: "14px" }}>
-            Ver Progresso →
+            {talentosGanho > 0 ? "Ver Progresso →" : "Continuar"}
           </button>
         </div>
       </main>
@@ -2009,7 +2023,7 @@ function TelaResultado({
         </h2>
         <p style={{ color: DS.t2, fontSize: "14px", marginBottom: "8px" }}>Recompensa acumulada:</p>
         <p style={{ fontSize: "36px", fontWeight: "800", color: DS.warn, marginBottom: "28px" }}>
-          +{arcaBonus} talentos
+          +{talentosGanho} talentos
         </p>
         <button onClick={() => setStep("fim")} className="btn-primary" style={{
           width: "100%", maxWidth: "360px", padding: "15px", fontSize: "15px",
@@ -2025,7 +2039,7 @@ function TelaResultado({
     <div style={{ position: "fixed", inset: 0, display: "flex", justifyContent: "center", alignItems: "center", padding: "20px", background: "var(--bg)" }}>
       <main style={{ width: "100%", maxWidth: "420px", textAlign: "center" }}>
         <div style={{ fontSize: "56px", marginBottom: "8px" }}>🎉</div>
-        <div style={{ fontSize: "48px", fontWeight: "800", color: DS.warn, marginBottom: "4px" }}>+{arcaBonus}</div>
+        <div style={{ fontSize: "48px", fontWeight: "800", color: DS.warn, marginBottom: "4px" }}>+{talentosGanho}</div>
         <div style={{ fontSize: "18px", fontWeight: "600", color: DS.t1, marginBottom: "32px" }}>talentos ganhos!</div>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px", margin: "0 auto" }}>
           <button onClick={onReiniciar} className="btn-primary"
@@ -2526,23 +2540,25 @@ function Jogo() {
   const [capitulo, setCapitulo] = useState<Capitulo | null>(null);
   const [progressoIds, setProgressoIds] = useState<Set<string>>(new Set());
   const [progressoEtapas, setProgressoEtapas] = useState<Record<string, number>>({});
+  const [recordes, setRecordes] = useState<Record<string, number>>({});
   const [etapaAtual, setEtapaAtual] = useState(0);
   const [missoesCompletas, setMissoesCompletas] = useState<MissaoConcluida[]>([]);
-  const [resultadoState, setResultadoState] = useState({ acertos: 0, total: 0, xp: 0, talentos: 0, novasPecas: [] as string[] });
+  const [resultadoState, setResultadoState] = useState({ acertos: 0, total: 0, xp: 0, talentos: 0, repetido: false, novasPecas: [] as string[] });
 
   const atualizarVidas = useCallback((p: Perfil) => {
     setVidasAtivas(calcularVidasAtuais(p));
   }, []);
 
-  const abrirPerfil = useCallback((p: Perfil) => {
+  const abrirPerfil = useCallback((p: Perfil, recs: Record<string, number>) => {
     setPerfil(p);
     atualizarVidas(p);
-    setProgressoEtapas(lerLocal<Record<string, number>>(chaveLocal("gq_etapas", p.id), {}));
+    setRecordes(recs);
+    setProgressoEtapas(contarEtapas(recs, lerLocal<Record<string, number>>(chaveLocal("gq_etapas", p.id), {})));
     setMissoesCompletas(lerLocal<MissaoConcluida[]>(chaveLocal("gq_missoes", p.id), []));
   }, [atualizarVidas]);
 
   const abrirDemo = useCallback((destino: Tela) => {
-    abrirPerfil(criarPerfilDemo());
+    abrirPerfil(criarPerfilDemo(), lerLocal<Record<string, number>>(chaveLocal("gq_recordes", ID_DEMO), {}));
     setProgressoIds(new Set());
     setTela(destino);
   }, [abrirPerfil]);
@@ -2553,8 +2569,8 @@ function Jogo() {
     if (!data.session) return false;
     const p = await iniciarSessao();
     if (!p) return false;
-    const [prog, missaoHoje] = await Promise.all([carregarProgresso(p.id), carregarMissaoDoDia(p.id)]);
-    abrirPerfil(p);
+    const [prog, missaoHoje, recs] = await Promise.all([carregarProgresso(p.id), carregarMissaoDoDia(p.id), carregarEtapas(p.id)]);
+    abrirPerfil(p, recs);
     setProgressoIds(new Set(prog.filter(r => r.completo).map(r => `${r.trilha}_${r.capitulo_id}`)));
     if (missaoHoje) {
       const hoje = hojeBrasil();
@@ -2602,9 +2618,15 @@ function Jogo() {
     return () => clearInterval(t);
   }, [perfil, atualizarVidas]);
 
-  async function handleConcluirQuiz(acertos: number, xpGanho: number, talentosGanho: number) {
+  async function handleConcluirQuiz(acertos: number) {
     if (!perfil || !capitulo) return;
     const chave = `${trilha}_${capitulo.id}`;
+    const totalQuestoes = capitulo.etapas?.[etapaAtual]?.length ?? capitulo.perguntas.length;
+    const recorde = recordes[`${chave}_${etapaAtual}`];
+    const ganho = ganhoDoQuiz(acertos, totalQuestoes, recorde);
+    const novosRecordes = { ...recordes, [`${chave}_${etapaAtual}`]: Math.max(acertos, recorde ?? 0) };
+    setRecordes(novosRecordes);
+    if (perfil.id === ID_DEMO) gravarLocal(chaveLocal("gq_recordes", ID_DEMO), novosRecordes);
 
     let completo = true;
     // Atualiza progresso de etapas se o capítulo tiver etapas
@@ -2620,8 +2642,6 @@ function Jogo() {
     }
     if (completo) setProgressoIds(prev => new Set([...prev, chave]));
 
-    const totalQuestoes = capitulo.etapas?.[etapaAtual]?.length ?? capitulo.perguntas.length;
-
     // Verifica armadura
     const contagens = { VT: 0, NT: 0, JESUS: 0 };
     progressoIds.forEach(id => {
@@ -2631,11 +2651,11 @@ function Jogo() {
     });
     if (completo && !progressoIds.has(chave)) contagens[trilha]++;
 
-    const local = { ...perfil, xp: perfil.xp + xpGanho, talentos: perfil.talentos + talentosGanho };
+    const local = { ...perfil, xp: perfil.xp + ganho.xp, talentos: perfil.talentos + ganho.talentos };
     local.armadura = verificarArmaduraDesbloqueios(local, contagens);
     let atualizado: Perfil = local;
     if (perfil.id !== ID_DEMO) {
-      const salvo = await concluirQuiz(trilha, capitulo.id, acertos, totalQuestoes, completo);
+      const salvo = await concluirEtapa(trilha, capitulo.id, etapaAtual, acertos);
       setFalhaSalvar(!salvo);
       if (salvo) atualizado = salvo;
     }
@@ -2644,7 +2664,7 @@ function Jogo() {
     setPerfil(atualizado);
     atualizarVidas(atualizado);
 
-    setResultadoState({ acertos, total: totalQuestoes, xp: xpGanho, talentos: talentosGanho, novasPecas });
+    setResultadoState({ acertos, total: totalQuestoes, xp: ganho.xp, talentos: ganho.talentos, repetido: recorde !== undefined, novasPecas });
     setTela("resultado");
   }
 
@@ -2796,6 +2816,7 @@ function Jogo() {
     <TelaQuiz
       capitulo={capitulo} trilha={trilha} perfil={perfil} vidas={vidasAtivas}
       questoes={capitulo.etapas ? capitulo.etapas[etapaAtual] : undefined}
+      recorde={recordes[`${trilha}_${capitulo.id}_${etapaAtual}`]}
       onConcluir={handleConcluirQuiz}
       onPerderVida={handlePerderVida}
       onSemVidas={() => setTela("sem_vidas")}
@@ -2810,6 +2831,7 @@ function Jogo() {
       xpGanho={resultadoState.xp}
       streakDias={perfil.sequencia}
       talentosGanho={resultadoState.talentos}
+      repetido={resultadoState.repetido}
       novasPecas={resultadoState.novasPecas}
       onReiniciar={() => vidasAtivas <= 0 ? setTela("sem_vidas") : capitulo?.etapas ? setTela("etapas") : setTela("jogo")}
       onVoltar={() => setTela("mapa")}

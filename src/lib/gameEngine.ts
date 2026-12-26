@@ -5,10 +5,25 @@ export const VIDAS_MAX = 5;
 export const VIDAS_RECARGA_MINUTOS = 30;
 export const XP_QUESTAO_CERTA = 10;
 export const XP_BONUS_CAPITULO_PERFEITO = 50;
+export const XP_REPETICAO = 10;
 export const TALENTOS_QUESTAO_CERTA = 2;
 export const TALENTOS_CAPITULO_COMPLETO = 30;
 export const TALENTOS_SEQUENCIA_7 = 20;
 export const TALENTOS_LOGIN_DIARIO = 10;
+
+// ── Pontos do quiz ─────────────────────────────────────────────────
+
+// Mesma regra da função concluir_etapa no banco. `melhor` é o recorde anterior de acertos na etapa.
+export function ganhoDoQuiz(acertos: number, total: number, melhor?: number) {
+  const valor = (n: number, porAcerto: number, bonus: number) => n * porAcerto + (n === total ? bonus : 0);
+  const xp = valor(acertos, XP_QUESTAO_CERTA, XP_BONUS_CAPITULO_PERFEITO);
+  const talentos = valor(acertos, TALENTOS_QUESTAO_CERTA, TALENTOS_CAPITULO_COMPLETO);
+  if (melhor === undefined) return { xp, talentos };
+  return {
+    xp: Math.max(xp - valor(melhor, XP_QUESTAO_CERTA, XP_BONUS_CAPITULO_PERFEITO), Math.min(xp, XP_REPETICAO)),
+    talentos: Math.max(talentos - valor(melhor, TALENTOS_QUESTAO_CERTA, TALENTOS_CAPITULO_COMPLETO), 0),
+  };
+}
 
 // ── Vidas ──────────────────────────────────────────────────────────
 
@@ -152,7 +167,7 @@ export function verificarArmaduraDesbloqueios(
 
 // ── Persistência ───────────────────────────────────────────────────
 
-// Os pontos são calculados no banco (supabase/01-funcoes-do-jogo.sql).
+// Os pontos são calculados no banco (funções em supabase/).
 // Cada função devolve o perfil atualizado, ou null se não deu para salvar.
 async function chamarPerfil(funcao: string, args?: Record<string, unknown>): Promise<Perfil | null> {
   const { data, error } = await supabase.rpc(funcao, args);
@@ -163,8 +178,17 @@ async function chamarPerfil(funcao: string, args?: Record<string, unknown>): Pro
 export const iniciarSessao = () => chamarPerfil("iniciar_sessao");
 export const perderVida = () => chamarPerfil("perder_vida");
 export const concluirMissao = (missaoId: string) => chamarPerfil("concluir_missao", { p_missao: missaoId });
-export const concluirQuiz = (trilha: "VT" | "NT" | "JESUS", capitulo: number, acertos: number, total: number, completo: boolean) =>
-  chamarPerfil("concluir_quiz", { p_trilha: trilha, p_capitulo: capitulo, p_acertos: acertos, p_total: total, p_completo: completo });
+export const concluirEtapa = (trilha: "VT" | "NT" | "JESUS", capitulo: number, etapa: number, acertos: number) =>
+  chamarPerfil("concluir_etapa", { p_trilha: trilha, p_capitulo: capitulo, p_etapa: etapa, p_acertos: acertos });
+
+// Melhor resultado de cada etapa: chave "VT_1_0" (trilha, capítulo, etapa)
+export async function carregarEtapas(userId: string): Promise<Record<string, number>> {
+  const { data } = await supabase
+    .from("etapas_concluidas")
+    .select("trilha, capitulo_id, etapa, acertos")
+    .eq("user_id", userId);
+  return Object.fromEntries((data ?? []).map(e => [`${e.trilha}_${e.capitulo_id}_${e.etapa}`, e.acertos]));
+}
 
 // Missão já concluída hoje em qualquer aparelho
 export async function carregarMissaoDoDia(userId: string): Promise<string | null> {
