@@ -16,7 +16,7 @@ import {
 } from "@/lib/gameEngine";
 import { AvatarSvg, AvatarRosto } from "@/components/Avatar";
 import {
-  avatarDoPerfil, nivelDe, tituloDoNivel,
+  avatarDoPerfil, nivelDe, manaDoNivel, tituloDoNivel,
   AVATARES_PRONTOS, PELES, CABELOS, CORES_CABELO, ROUPAS, CORES_ROUPA, DETALHES, COMPANHEIROS, TITULOS_NIVEL,
   type Avatar,
 } from "@/lib/avatar";
@@ -740,7 +740,8 @@ function TelaHome({
   const nivel = nivelDe(perfil.xp);
   const companheiro = avatarDoPerfil(perfil).companheiro;
   const proximoTitulo = TITULOS_NIVEL.find(t => t.nivel > nivel);
-  const xpPct = (perfil.xp % 500) / 5;
+  const manaProximo = manaDoNivel(nivel + 1);
+  const xpPct = 100 * (perfil.xp - manaDoNivel(nivel)) / (manaProximo - manaDoNivel(nivel));
 
   return (
     <div className="tela-scroll">
@@ -802,7 +803,7 @@ function TelaHome({
               <div style={{ height: "100%", borderRadius: "9999px", background: "linear-gradient(90deg, #F7B52C, #FFD56B)", width: `${xpPct}%`, transition: "width 0.4s ease" }} />
             </div>
             <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", marginTop: "7px" }}>
-              Faltam {500 - (perfil.xp % 500)} Maná para o nível {nivel + 1}
+              Faltam {(manaProximo - perfil.xp).toLocaleString("pt-BR")} Maná para o nível {nivel + 1}
               {proximoTitulo && `. No ${proximoTitulo.nivel} você vira ${proximoTitulo.nome}.`}
             </p>
             {pecasTotal > 0 && (

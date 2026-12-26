@@ -135,7 +135,15 @@ export function lerAvatar(valor: unknown, padrao: Avatar = AVATARES_PRONTOS[0]):
 }
 
 // ── Nível e evolução ──────────────────────────────────────────────
-export const nivelDe = (xp: number) => Math.floor(xp / 500) + 1;
+// Maná total para chegar em cada nível: 2 = 55, 10 = 855, 20 = 2.755, 30 = 5.655, 40 = 9.555.
+// Todo o conteúdo atual soma 5.600 e cada missão diária dá cerca de 80.
+export const manaDoNivel = (nivel: number) => 5 * (nivel - 1) ** 2 + 50 * (nivel - 1);
+
+export function nivelDe(xp: number) {
+  let nivel = 1;
+  while (xp >= manaDoNivel(nivel + 1)) nivel++;
+  return nivel;
+}
 
 export const TITULOS_NIVEL = [
   { nivel: 1, nome: "Iniciante" },

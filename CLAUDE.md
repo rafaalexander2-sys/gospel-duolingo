@@ -11,7 +11,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 - **Estado local**: localStorage para etapas (`gq_etapas`) e missões (`gq_missoes`)
 - **Tema**: escuro, azul marinho com dourado. Tokens no objeto `DS` no topo de `page.tsx` e nas variáveis de `globals.css` (manter os dois iguais)
 - **Sons**: Web Audio API procedural em `src/lib/sounds.ts` (sem arquivos de áudio)
-- **Pontuação**: Maná — nome de exibição do XP (variável interna continua `xp`). Nível = xp / 500 + 1. Talentos = moeda. Lógica em `src/lib/gameEngine.ts`
+- **Pontuação**: Maná — nome de exibição do XP (variável interna continua `xp`). Nível: curva em `manaDoNivel` / `nivelDe` (`src/lib/avatar.ts`), nunca calcular à parte. Talentos = moeda. Lógica em `src/lib/gameEngine.ts`
 
 ## Telas disponíveis (`type Tela`)
 
@@ -107,7 +107,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ## Pendências / próximos passos conhecidos
 
-- Curva de níveis: acertar tudo hoje dá cerca de 5.600 Maná (nível 12), então os títulos dos níveis 20, 30 e 40 ainda são quase inalcançáveis
+- Refazer um quiz paga o Maná inteiro de novo, sem limite: dá para subir de nível e no ranking repetindo a mesma etapa
 - Modo Arena (PvP) referenciado na Couraça da Justiça — não implementado ainda
 - `SlotAnuncio` é placeholder — integração de anúncios não feita
 - Etapas e o texto das reflexões ficam só no localStorage (a conclusão da missão do dia já vai para o Supabase)
