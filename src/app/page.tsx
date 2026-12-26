@@ -9,9 +9,9 @@ import {
   VIDAS_MAX, XP_QUESTAO_CERTA, TALENTOS_QUESTAO_CERTA,
   TALENTOS_CAPITULO_COMPLETO, PECAS_ARMADURA,
   calcularVidasAtuais, minutosProxVida,
-  carregarPerfil, garantirPerfil, salvarProgresso, carregarProgresso,
-  atualizarPerfil, registrarLoginDiario, verificarArmaduraDesbloqueios,
-  carregarRanking, carregarTodosPerfis, resetarPerfilAdmin, deletarProgressoAdmin,
+  descontarVida, hojeBrasil, iniciarSessao, perderVida, concluirQuiz, concluirMissao,
+  carregarProgresso, carregarMissaoDoDia, salvarPersonagem, verificarArmaduraDesbloqueios,
+  carregarRanking, carregarTodosPerfis, resetarPerfilAdmin,
   type PerfilRanking, type PerfilAdmin,
 } from "@/lib/gameEngine";
 import {
@@ -43,6 +43,31 @@ const DS = {
 };
 
 type Tela = "login" | "cadastro" | "criar_personagem" | "home" | "trilhas" | "mapa" | "etapas" | "jogo" | "resultado" | "armadura" | "ranking" | "missoes" | "admin" | "planos" | "sem_vidas";
+const ID_DEMO = "demo";
+
+function criarPerfilDemo(): Perfil {
+  const agora = new Date().toISOString();
+  return {
+    id: ID_DEMO, nome: "Visitante", email: "",
+    personagem_tipo: "peregrino", personagem_cor: "#1A7FFF",
+    xp: 0, talentos: 0, sequencia: 0, sequencia_max: 0, sequencia_ultimo_dia: null,
+    vidas: VIDAS_MAX, vidas_ultima_recarga: agora, armadura: {}, criado_em: agora,
+  };
+}
+
+// Visitante e conta logada guardam o progresso local em chaves separadas
+const chaveLocal = (base: "gq_etapas" | "gq_missoes", perfilId: string) => perfilId === ID_DEMO ? `${base}_demo` : base;
+
+function lerLocal<T>(chave: string, padrao: T): T {
+  try {
+    const salvo = localStorage.getItem(chave);
+    return salvo ? JSON.parse(salvo) as T : padrao;
+  } catch { return padrao; }
+}
+function gravarLocal(chave: string, valor: unknown) {
+  try { localStorage.setItem(chave, JSON.stringify(valor)); } catch { /* ignore */ }
+}
+
 const ADMIN_EMAILS = ["rafaalexander2@gmail.com", "santosaline2802@gmail.com"];
 type Trilha = "VT" | "NT" | "JESUS";
 type TipoPersonagem = "peregrino" | "profeta" | "guerreiro" | "sabia";
@@ -324,7 +349,7 @@ function getCorreta(q: Questao): number {
 }
 
 // ── Tela LOGIN ────────────────────────────────────────────────────
-function TelaLogin({ onLogin, onCadastro }: { onLogin: () => void; onCadastro: () => void }) {
+function TelaLogin({ onLogin, onCadastro, onVisitante }: { onLogin: () => Promise<boolean>; onCadastro: () => void; onVisitante: () => void }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
@@ -335,7 +360,7 @@ function TelaLogin({ onLogin, onCadastro }: { onLogin: () => void; onCadastro: (
     setCarregando(true); setErro("");
     const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
     if (error) setErro("Email ou senha incorretos.");
-    else onLogin();
+    else if (!(await onLogin())) setErro("Não consegui carregar seu perfil. Tente de novo em instantes.");
     setCarregando(false);
   }
 
@@ -395,6 +420,12 @@ function TelaLogin({ onLogin, onCadastro }: { onLogin: () => void; onCadastro: (
           >
             Criar conta — é grátis
           </button>
+          <button
+            onClick={onVisitante}
+            style={{ width: "100%", padding: "12px 0 0", fontSize: "13px", background: "none", border: "none", color: DS.t2, cursor: "pointer" }}
+          >
+            Continuar como visitante
+          </button>
         </div>
       </main>
     </div>
@@ -402,7 +433,7 @@ function TelaLogin({ onLogin, onCadastro }: { onLogin: () => void; onCadastro: (
 }
 
 // ── Tela CADASTRO ─────────────────────────────────────────────────
-function TelaCadastro({ onCadastrado, onVoltar }: { onCadastrado: () => void; onVoltar: () => void }) {
+function TelaCadastro({ onCadastrado, onVoltar }: { onCadastrado: () => Promise<boolean>; onVoltar: () => void }) {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -420,7 +451,7 @@ function TelaCadastro({ onCadastrado, onVoltar }: { onCadastrado: () => void; on
     if (error) setErro(error.message);
     else {
       localStorage.setItem("gq_novo_usuario", "1");
-      onCadastrado();
+      if (!(await onCadastrado())) setErro("Conta criada, mas não consegui entrar. Volte e faça login com seu email e senha.");
     }
     setCarregando(false);
   }
@@ -485,7 +516,7 @@ function TelaCriarPersonagem({ userId, onConcluir }: { userId: string; onConclui
 
   async function confirmar() {
     setCarregando(true);
-    await atualizarPerfil(userId, { personagem_tipo: tipoSel, personagem_cor: corSel });
+    if (userId !== ID_DEMO) await salvarPersonagem(userId, { personagem_tipo: tipoSel, personagem_cor: corSel });
     localStorage.removeItem("gq_novo_usuario");
     onConcluir(tipoSel, corSel);
   }
@@ -710,8 +741,8 @@ const MISSOES: Missao[] = [
 ];
 
 function getMissaoHoje(): Missao {
-  const d = new Date();
-  const day = Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 86400000);
+  const hoje = hojeBrasil();
+  const day = Math.floor((Date.parse(hoje) - Date.UTC(Number(hoje.slice(0, 4)), 0, 0)) / 86400000);
   return MISSOES[day % MISSOES.length];
 }
 
@@ -794,7 +825,7 @@ function BarraNavGlobal({
 // ── Tela HOME ─────────────────────────────────────────────────────
 function TelaHome({
   perfil, vidas, onEscolher, onArmadura, onPersonagem, onRanking, onTrilhas, onMissoes, onSair,
-  missaoConcluidaHoje, onAdmin, onPlanos,
+  missaoConcluidaHoje, onAdmin, onPlanos, visitante, onEntrar,
 }: {
   perfil: Perfil; vidas: number;
   onEscolher: (t: Trilha) => void;
@@ -807,6 +838,8 @@ function TelaHome({
   missaoConcluidaHoje?: boolean;
   onAdmin?: () => void;
   onPlanos: () => void;
+  visitante: boolean;
+  onEntrar: () => void;
 }) {
   const pecasTotal = Object.values(perfil.armadura).filter(Boolean).length;
   const missaoHoje = getMissaoHoje();
@@ -839,13 +872,19 @@ function TelaHome({
           </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: "6px", alignItems: "center" }}>
             <BotaoBgm />
-            <button onClick={onSair} title="Sair" style={{ background:"none",border:"none",cursor:"pointer",color:DS.t2, padding: "2px" }}>
+            {!visitante && <button onClick={onSair} title="Sair" style={{ background:"none",border:"none",cursor:"pointer",color:DS.t2, padding: "2px" }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M10 12h8M14 8l4 4-4 4"/><path d="M14 5H5v14h9" fill="none"/></svg>
-            </button>
+            </button>}
           </div>
         </div>
 
         <div style={{ padding: "16px 20px 0" }}>
+          {visitante && (
+            <div className="card-verbum" style={{ padding: "12px 16px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "12px" }}>
+              <p style={{ flex: 1, fontSize: "12px", color: DS.t1, lineHeight: 1.5 }}>Você está como visitante. Entre para salvar seu progresso.</p>
+              <button onClick={onEntrar} className="btn-primary" style={{ padding: "10px 14px", fontSize: "13px", flexShrink: 0 }}>Entrar</button>
+            </div>
+          )}
           {/* Hero card */}
           <div className="card-hero" style={{ padding: "20px", marginBottom: "16px", position: "relative", overflow: "hidden" }}>
             <div style={{ position: "absolute", top: -20, right: -20, width: 120, height: 120, background: "radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
@@ -1235,7 +1274,7 @@ function TelaMissoes({
   onVoltar: () => void;
 }) {
   const missao = getMissaoHoje();
-  const hoje = new Date().toISOString().split("T")[0];
+  const hoje = hojeBrasil();
   const jaConcluidaHoje = missoesCompletas.find(mc => mc.missaoId === missao.id && mc.data === hoje);
   const [reflexao, setReflexao] = useState("");
   const [confirmando, setConfirmando] = useState(false);
@@ -1420,7 +1459,7 @@ function TelaMissoes({
                 ✓ SUA REFLEXÃO DE HOJE
               </p>
               <p style={{ fontSize: "13px", color: DS.t1, lineHeight: 1.6, fontStyle: "italic", fontFamily: "var(--font-verse)" }}>
-                "{jaConcluidaHoje.reflexao}"
+                {jaConcluidaHoje.reflexao ? `"${jaConcluidaHoje.reflexao}"` : "Registrada em outro aparelho."}
               </p>
             </div>
           )}
@@ -1566,12 +1605,14 @@ function TelaEtapas({
 // ── Tela QUIZ ─────────────────────────────────────────────────────
 function TelaQuiz({
   capitulo, trilha, perfil, vidas, questoes: questoesProp,
-  onConcluir, onSemVidas,
+  onConcluir, onPerderVida, onSemVidas, onFechar,
 }: {
   capitulo: Capitulo; trilha: Trilha; perfil: Perfil; vidas: number;
   questoes?: Questao[];
   onConcluir: (acertos: number, xpGanho: number, talentosGanho: number) => void;
+  onPerderVida: () => void;
   onSemVidas: () => void;
+  onFechar: () => void;
 }) {
   const questoesPrincipais = questoesProp ?? capitulo.perguntas;
   const [idx, setIdx] = useState(0);
@@ -1642,7 +1683,7 @@ function TelaQuiz({
         sfxErro();
         if (!isReview) {
           setWrongList(prev => [...prev, q]);
-          const nv = vidasRestantes - 1; setVidasRestantes(nv); sfxVidaPerdida();
+          const nv = vidasRestantes - 1; setVidasRestantes(nv); onPerderVida(); sfxVidaPerdida();
           mostrarAviso(`❤️ ${nv} vida${nv !== 1 ? "s" : ""} restante${nv !== 1 ? "s" : ""}!`);
           if (nv <= 0) { setTimeout(onSemVidas, 1200); return; }
         }
@@ -1659,7 +1700,7 @@ function TelaQuiz({
       sfxErro();
       if (!isReview) {
         setWrongList(prev => [...prev, q]);
-        const nv = vidasRestantes - 1; setVidasRestantes(nv); sfxVidaPerdida();
+        const nv = vidasRestantes - 1; setVidasRestantes(nv); onPerderVida(); sfxVidaPerdida();
         mostrarAviso(`❤️ ${nv} vida${nv !== 1 ? "s" : ""} restante${nv !== 1 ? "s" : ""}!`);
         if (nv <= 0) { setTimeout(onSemVidas, 1200); return; }
       }
@@ -1908,7 +1949,7 @@ function TelaQuiz({
       )}
       {/* Header */}
       <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-        <button onClick={() => onConcluir(acertos, xpGanho, talentosGanho)} style={{ background: "none", border: "none", color: DS.t2, fontSize: "18px", cursor: "pointer", lineHeight: 1, padding: "2px" }}>✕</button>
+        <button onClick={onFechar} aria-label="Sair do quiz" style={{ background: "none", border: "none", color: DS.t2, fontSize: "18px", cursor: "pointer", lineHeight: 1, padding: "2px" }}>✕</button>
         <div className="xp-track" style={{ flex: 1 }}>
           <div className="xp-fill" style={{ width: `${progressoPct}%`, background: isReview ? `linear-gradient(90deg, ${DS.error}, #f97316)` : undefined }} />
         </div>
@@ -2445,9 +2486,8 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
     const nome = usuarios.find(u => u.id === userId)?.nome ?? "usuário";
     setConfirmarId(null);
     setResettando(userId);
-    await resetarPerfilAdmin(userId);
-    await deletarProgressoAdmin(userId);
-    setMensagem(`✓ ${nome} resetado com sucesso`);
+    const ok = await resetarPerfilAdmin(userId);
+    setMensagem(ok ? `✓ ${nome} resetado com sucesso` : `Não foi possível resetar ${nome}`);
     setResettando(null);
     carregarTodosPerfis().then(setUsuarios);
     setTimeout(() => setMensagem(null), 4000);
@@ -2456,11 +2496,11 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
   async function executarResetTodos() {
     setConfirmarTodos(false);
     setCarregando(true);
+    let feitos = 0;
     for (const u of usuarios) {
-      await resetarPerfilAdmin(u.id);
-      await deletarProgressoAdmin(u.id);
+      if (await resetarPerfilAdmin(u.id)) feitos++;
     }
-    setMensagem(`✓ ${usuarios.length} usuários resetados`);
+    setMensagem(`✓ ${feitos} de ${usuarios.length} usuários resetados`);
     setCarregando(false);
     carregarTodosPerfis().then(setUsuarios);
     setTimeout(() => setMensagem(null), 4000);
@@ -2489,7 +2529,7 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
           <div className="card-verbum" style={{ padding: "14px 16px", marginBottom: "16px", borderLeft: `4px solid ${DS.warn}` }}>
             <p style={{ fontSize: "11px", fontWeight: "700", color: DS.warn, marginBottom: "6px" }}>⚠ MIGRAÇÃO SQL NECESSÁRIA</p>
             <p style={{ fontSize: "12px", color: DS.t1, lineHeight: 1.6 }}>
-              Para ver e gerenciar todos os usuários, execute o arquivo <strong>supabase-admin-migration.sql</strong> no painel SQL do Supabase.
+              Para ver e gerenciar todos os usuários, execute o arquivo <strong>supabase/01-funcoes-do-jogo.sql</strong> no painel SQL do Supabase.
             </p>
           </div>
         )}
@@ -2583,7 +2623,12 @@ function TelaSetup() {
 
 // ── App principal ─────────────────────────────────────────────────
 export default function App() {
-  if (!supabaseConfigured) return <TelaSetup />;
+  return supabaseConfigured ? <Jogo /> : <TelaSetup />;
+}
+
+function Jogo() {
+  const [iniciando, setIniciando] = useState(true);
+  const [falhaSalvar, setFalhaSalvar] = useState(false);
   const [tela, setTela] = useState<Tela>("login");
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [vidasAtivas, setVidasAtivas] = useState(VIDAS_MAX);
@@ -2599,69 +2644,55 @@ export default function App() {
     setVidasAtivas(calcularVidasAtuais(p));
   }, []);
 
-  // Carrega progresso de etapas do localStorage
-  useEffect(() => {
-    try {
-      const salvo = localStorage.getItem("gq_etapas");
-      if (salvo) setProgressoEtapas(JSON.parse(salvo));
-    } catch { /* ignore */ }
-  }, []);
+  const abrirPerfil = useCallback((p: Perfil) => {
+    setPerfil(p);
+    atualizarVidas(p);
+    setProgressoEtapas(lerLocal<Record<string, number>>(chaveLocal("gq_etapas", p.id), {}));
+    setMissoesCompletas(lerLocal<MissaoConcluida[]>(chaveLocal("gq_missoes", p.id), []));
+  }, [atualizarVidas]);
 
-  useEffect(() => {
-    try {
-      const salvo = localStorage.getItem("gq_missoes");
-      if (salvo) setMissoesCompletas(JSON.parse(salvo));
-    } catch { /* ignore */ }
-  }, []);
+  const abrirDemo = useCallback((destino: Tela) => {
+    abrirPerfil(criarPerfilDemo());
+    setProgressoIds(new Set());
+    setTela(destino);
+  }, [abrirPerfil]);
 
-  // Checa sessão ao montar
+  // Abre a conta logada. Devolve false se não deu para carregar o perfil.
+  const abrirConta = useCallback(async (): Promise<boolean> => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return false;
+    const p = await iniciarSessao();
+    if (!p) return false;
+    const [prog, missaoHoje] = await Promise.all([carregarProgresso(p.id), carregarMissaoDoDia(p.id)]);
+    abrirPerfil(p);
+    setProgressoIds(new Set(prog.filter(r => r.completo).map(r => `${r.trilha}_${r.capitulo_id}`)));
+    if (missaoHoje) {
+      const hoje = hojeBrasil();
+      setMissoesCompletas(lista => lista.some(m => m.missaoId === missaoHoje && m.data === hoje)
+        ? lista : [...lista, { missaoId: missaoHoje, data: hoje, reflexao: "", xpGanho: 0 }]);
+    }
+    setTela(localStorage.getItem("gq_novo_usuario") === "1" ? "criar_personagem" : "home");
+    return true;
+  }, [abrirPerfil]);
+
+  // Checa sessão ao montar. Sem conta, entra como visitante.
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (data.session?.user) {
-        const u = data.session.user;
-        const p = await garantirPerfil(u.id, u.user_metadata?.nome ?? u.email?.split("@")[0] ?? "Peregrino", u.email ?? "");
-        if (p) {
-          const updates = await registrarLoginDiario(p);
-          const perfilAtual = { ...p, ...updates };
-          setPerfil(perfilAtual);
-          atualizarVidas(perfilAtual);
-          // carrega progresso
-          const prog = await carregarProgresso(p.id);
-          setProgressoIds(new Set(prog.filter(r => r.completo).map(r => `${r.trilha}_${r.capitulo_id}`)));
-          const novo = localStorage.getItem("gq_novo_usuario") === "1";
-          setTela(novo ? "criar_personagem" : "home");
-        } else {
-          setTela("login");
-        }
-      } else {
-        // Modo demo — entra direto sem login
-        const perfilDemo: Perfil = {
-          id: "demo",
-          nome: "Visitante",
-          email: "",
-          personagem_tipo: "peregrino",
-          personagem_cor: "#1A7FFF",
-          xp: 0,
-          talentos: 0,
-          sequencia: 0,
-          sequencia_max: 0,
-          sequencia_ultimo_dia: null,
-          vidas: VIDAS_MAX,
-          vidas_ultima_recarga: new Date().toISOString(),
-          armadura: {},
-          criado_em: new Date().toISOString(),
-        };
-        setPerfil(perfilDemo);
-        atualizarVidas(perfilDemo);
-        setTela("home");
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) abrirDemo("home");
+        else if (!(await abrirConta())) abrirDemo("login");
+      } catch {
+        abrirDemo("home");
       }
-    });
+      setIniciando(false);
+    })();
 
-    const { data: sub } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === "SIGNED_OUT") { setPerfil(null); setTela("home"); }
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") abrirDemo("login");
     });
     return () => sub.subscription.unsubscribe();
-  }, [atualizarVidas]);
+  }, [abrirConta, abrirDemo]);
 
   // Desbloquear AudioContext no primeiro gesto (iOS exige ser síncrono)
   useEffect(() => {
@@ -2681,47 +2712,25 @@ export default function App() {
     return () => clearInterval(t);
   }, [perfil, atualizarVidas]);
 
-  async function handleLogin() {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) return;
-    const u = data.session.user;
-    const p = await garantirPerfil(u.id, u.user_metadata?.nome ?? u.email?.split("@")[0] ?? "Peregrino", u.email ?? "");
-    if (p) {
-      const updates = await registrarLoginDiario(p);
-      const perfilAtual = { ...p, ...updates };
-      setPerfil(perfilAtual);
-      atualizarVidas(perfilAtual);
-      const prog = await carregarProgresso(p.id);
-      setProgressoIds(new Set(prog.filter(r => r.completo).map(r => `${r.trilha}_${r.capitulo_id}`)));
-      const novoUsuario = localStorage.getItem("gq_novo_usuario") === "1";
-      setTela(novoUsuario ? "criar_personagem" : "home");
-    }
-  }
-
   async function handleConcluirQuiz(acertos: number, xpGanho: number, talentosGanho: number) {
     if (!perfil || !capitulo) return;
     const chave = `${trilha}_${capitulo.id}`;
 
+    let completo = true;
     // Atualiza progresso de etapas se o capítulo tiver etapas
     if (capitulo.etapas && capitulo.etapas.length > 0) {
-      const novaContagem = Math.min(etapaAtual + 1, capitulo.etapas.length);
+      // Refazer uma etapa antiga nunca reduz o avanço
+      const novaContagem = Math.min(Math.max(progressoEtapas[chave] ?? 0, etapaAtual + 1), capitulo.etapas.length);
       const novoProgresso = { ...progressoEtapas, [chave]: novaContagem };
       setProgressoEtapas(novoProgresso);
-      try { localStorage.setItem("gq_etapas", JSON.stringify(novoProgresso)); } catch { /* ignore */ }
+      gravarLocal(chaveLocal("gq_etapas", perfil.id), novoProgresso);
 
-      // Marca capítulo completo apenas quando todas as etapas forem concluídas
-      if (novaContagem >= capitulo.etapas.length) {
-        await salvarProgresso(perfil.id, trilha, String(capitulo.id), acertos, true);
-        setProgressoIds(prev => new Set([...prev, chave]));
-      }
-    } else {
-      await salvarProgresso(perfil.id, trilha, String(capitulo.id), acertos, true);
-      setProgressoIds(prev => new Set([...prev, chave]));
+      // Capítulo completo só quando todas as etapas forem concluídas
+      completo = novaContagem >= capitulo.etapas.length;
     }
+    if (completo) setProgressoIds(prev => new Set([...prev, chave]));
 
-    // Atualiza XP e talentos
-    const novoXp = perfil.xp + xpGanho;
-    const novosTalentos = perfil.talentos + talentosGanho;
+    const totalQuestoes = capitulo.etapas?.[etapaAtual]?.length ?? capitulo.perguntas.length;
 
     // Verifica armadura
     const contagens = { VT: 0, NT: 0, JESUS: 0 };
@@ -2730,27 +2739,21 @@ export default function App() {
       const t = partes[0] as "VT" | "NT" | "JESUS";
       contagens[t] = (contagens[t] || 0) + 1;
     });
-    const novoCapituloCompleto = !progressoIds.has(chave) && (
-      !capitulo.etapas || (etapaAtual + 1) >= (capitulo.etapas.length ?? 0)
-    );
-    if (novoCapituloCompleto) contagens[trilha]++;
+    if (completo && !progressoIds.has(chave)) contagens[trilha]++;
 
-    const perfilTemp = { ...perfil, xp: novoXp, talentos: novosTalentos };
-    const novaArmadura = verificarArmaduraDesbloqueios(perfilTemp, contagens);
-    const novasPecas = (Object.keys(novaArmadura) as (keyof typeof novaArmadura)[])
-      .filter(k => novaArmadura[k] && !perfil.armadura[k]);
+    const local = { ...perfil, xp: perfil.xp + xpGanho, talentos: perfil.talentos + talentosGanho };
+    local.armadura = verificarArmaduraDesbloqueios(local, contagens);
+    let atualizado: Perfil = local;
+    if (perfil.id !== ID_DEMO) {
+      const salvo = await concluirQuiz(trilha, capitulo.id, acertos, totalQuestoes, completo);
+      setFalhaSalvar(!salvo);
+      if (salvo) atualizado = salvo;
+    }
+    const novasPecas = (Object.keys(atualizado.armadura) as (keyof typeof atualizado.armadura)[])
+      .filter(k => atualizado.armadura[k] && !perfil.armadura[k]);
+    setPerfil(atualizado);
+    atualizarVidas(atualizado);
 
-    await atualizarPerfil(perfil.id, {
-      xp: novoXp,
-      talentos: novosTalentos,
-      armadura: novaArmadura,
-      vidas: vidasAtivas,
-    });
-
-    const perfilAtualizado = { ...perfilTemp, armadura: novaArmadura };
-    setPerfil(perfilAtualizado);
-
-    const totalQuestoes = (capitulo.etapas && capitulo.etapas[etapaAtual]) ? capitulo.etapas[etapaAtual].length : capitulo.perguntas.length;
     setResultadoState({ acertos, total: totalQuestoes, xp: xpGanho, talentos: talentosGanho, novasPecas });
     setTela("resultado");
   }
@@ -2759,38 +2762,43 @@ export default function App() {
     if (!perfil) return;
     const novo = [...missoesCompletas, mc];
     setMissoesCompletas(novo);
-    try { localStorage.setItem("gq_missoes", JSON.stringify(novo)); } catch {}
-    const novoXp = perfil.xp + xpGanho;
-    const novosTalentos = perfil.talentos + talentosGanho;
-    await atualizarPerfil(perfil.id, { xp: novoXp, talentos: novosTalentos });
-    setPerfil(p => p ? { ...p, xp: novoXp, talentos: novosTalentos } : p);
+    gravarLocal(chaveLocal("gq_missoes", perfil.id), novo);
+    if (perfil.id !== ID_DEMO) {
+      const salvo = await concluirMissao(mc.missaoId);
+      setFalhaSalvar(!salvo);
+      if (salvo) { setPerfil(salvo); return; }
+    }
+    setPerfil(p => p ? { ...p, xp: p.xp + xpGanho, talentos: p.talentos + talentosGanho } : p);
   }
 
-  async function handleSemVidas() {
+  // Desconta na hora do erro, para valer mesmo se a pessoa sair no meio do quiz
+  async function handlePerderVida() {
     if (!perfil) return;
-    const agora = new Date().toISOString();
-    await atualizarPerfil(perfil.id, { vidas: 0, vidas_ultima_recarga: agora });
-    const perfilAtualizado = { ...perfil, vidas: 0, vidas_ultima_recarga: agora };
-    setPerfil(perfilAtualizado);
-    setVidasAtivas(0);
-    setTela("sem_vidas");
+    const local = { ...perfil, ...descontarVida(perfil) };
+    setPerfil(local);
+    atualizarVidas(local);
+    if (perfil.id !== ID_DEMO) setFalhaSalvar(!(await perderVida()));
   }
 
   async function handleSair() {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
+    abrirDemo("login");
   }
 
   // ── Roteamento ─────────────────────────────────────────────────
+  if (iniciando) return <div style={{ position: "fixed", inset: 0, background: "var(--bg)" }} />;
+
   if (tela === "login") return (
     <TelaLogin
-      onLogin={handleLogin}
+      onLogin={abrirConta}
+      onVisitante={() => setTela("home")}
       onCadastro={() => setTela("cadastro")}
     />
   );
 
   if (tela === "cadastro") return (
     <TelaCadastro
-      onCadastrado={handleLogin}
+      onCadastrado={abrirConta}
       onVoltar={() => setTela("login")}
     />
   );
@@ -2808,7 +2816,7 @@ export default function App() {
   if (!perfil) return null;
 
   const missaoHojeObj = getMissaoHoje();
-  const hoje = new Date().toISOString().split("T")[0];
+  const hoje = hojeBrasil();
   const missaoConcluidaHoje = missoesCompletas.some(mc => mc.missaoId === missaoHojeObj.id && mc.data === hoje);
 
   const mostrarNav = tela !== "jogo" && tela !== "resultado";
@@ -2828,6 +2836,8 @@ export default function App() {
       missaoConcluidaHoje={missaoConcluidaHoje}
       onAdmin={ADMIN_EMAILS.includes(perfil.email) ? () => setTela("admin") : undefined}
       onPlanos={() => setTela("planos")}
+      visitante={perfil.id === ID_DEMO}
+      onEntrar={() => setTela("login")}
     />
   );
   else if (tela === "armadura") conteudo = (
@@ -2895,7 +2905,9 @@ export default function App() {
       capitulo={capitulo} trilha={trilha} perfil={perfil} vidas={vidasAtivas}
       questoes={capitulo.etapas ? capitulo.etapas[etapaAtual] : undefined}
       onConcluir={handleConcluirQuiz}
-      onSemVidas={handleSemVidas}
+      onPerderVida={handlePerderVida}
+      onSemVidas={() => setTela("sem_vidas")}
+      onFechar={() => setTela(capitulo.etapas ? "etapas" : "mapa")}
     />
   );
   else if (tela === "resultado") conteudo = (
@@ -2907,7 +2919,7 @@ export default function App() {
       streakDias={perfil.sequencia}
       talentosGanho={resultadoState.talentos}
       novasPecas={resultadoState.novasPecas}
-      onReiniciar={() => capitulo?.etapas ? setTela("etapas") : setTela("jogo")}
+      onReiniciar={() => vidasAtivas <= 0 ? setTela("sem_vidas") : capitulo?.etapas ? setTela("etapas") : setTela("jogo")}
       onVoltar={() => setTela("mapa")}
     />
   );
@@ -2915,6 +2927,12 @@ export default function App() {
   return (
     <>
       {conteudo}
+      {falhaSalvar && (
+        <div role="alert" style={{ position: "fixed", top: 12, left: 16, right: 16, zIndex: 300, maxWidth: 418, margin: "0 auto", background: "#FFF1F0", border: "1px solid #FECACA", borderRadius: 10, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: DS.error }}>
+          <span style={{ flex: 1 }}>Não foi possível salvar seu último avanço. Confira sua conexão.</span>
+          <button onClick={() => setFalhaSalvar(false)} style={{ background: "none", border: "none", color: DS.error, fontWeight: 700, cursor: "pointer" }}>Fechar</button>
+        </div>
+      )}
       {mostrarNav && (
         <BarraNavGlobal
           tela={tela}

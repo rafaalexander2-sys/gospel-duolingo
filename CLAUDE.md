@@ -9,7 +9,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 - **Navegação**: estado `tela` (useState) com renderização condicional — não usa rotas do Next.js
 - **Banco**: Supabase com RLS. Tabelas: `perfis`, `progresso`, `missoes_diarias`
 - **Estado local**: localStorage para etapas (`gq_etapas`) e missões (`gq_missoes`)
-- **Tema**: medieval/pergaminho — tokens no objeto `DS` no topo de `page.tsx`
+- **Tema**: claro e moderno (Verbum DS) — tokens no objeto `DS` no topo de `page.tsx`
 - **Sons**: Web Audio API procedural em `src/lib/sounds.ts` (sem arquivos de áudio)
 - **Pontuação**: Maná — nome de exibição do XP (variável interna continua `xp`). Nível = xp / 500 + 1. Talentos = moeda. Lógica em `src/lib/gameEngine.ts`
 
@@ -78,6 +78,17 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
+### [2026-12-26] Pontos no banco, modo visitante e correções
+
+- SQL em `supabase/`, na ordem: `00` e `00b` (já executados), `01-funcoes-do-jogo.sql` (antes do deploy) e `02-fechar-acesso.sql` (só depois do deploy)
+- Maná, Talentos, vidas, armadura e progresso são gravados só pelas funções do banco (`iniciar_sessao`, `perder_vida`, `concluir_quiz`, `concluir_missao`). Nunca atualizar `perfis` direto pelo app
+- Trilha, capítulo ou missão nova exige atualizar as validações em `concluir_quiz` / `concluir_missao`
+- Visitante (`ID_DEMO`) não grava no banco; progresso local em chaves `_demo`
+- Vida é descontada na hora do erro; refazer etapa não reduz avanço; o ✕ do quiz sai sem concluir
+- Datas de missão e sequência usam o fuso de São Paulo
+
+---
+
 ## Ideias de novas trilhas
 
 - **Heróis da Fé**
@@ -89,4 +100,4 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 - Modo Arena (PvP) referenciado na Couraça da Justiça — não implementado ainda
 - `SlotAnuncio` é placeholder — integração de anúncios não feita
-- Missões diárias não persistem no Supabase (tabela `missoes_diarias` existe mas não é usada — dados ficam só no localStorage)
+- Etapas e o texto das reflexões ficam só no localStorage (a conclusão da missão do dia já vai para o Supabase)

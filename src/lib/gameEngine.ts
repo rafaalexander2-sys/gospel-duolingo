@@ -27,10 +27,28 @@ export function minutosProxVida(perfil: Perfil): number {
   return resto;
 }
 
+// Desconta 1 vida já somando as recargas. Mesma regra da função perder_vida no banco.
+export function descontarVida(perfil: Perfil): Pick<Perfil, "vidas" | "vidas_ultima_recarga"> {
+  const agora = Date.now();
+  const ultimo = new Date(perfil.vidas_ultima_recarga).getTime();
+  const intervalo = VIDAS_RECARGA_MINUTOS * 60000;
+  const recargas = Math.max(0, Math.floor((agora - ultimo) / intervalo));
+  const atual = Math.min(VIDAS_MAX, perfil.vidas + recargas);
+  return {
+    vidas: Math.max(0, atual - 1),
+    vidas_ultima_recarga: new Date(atual >= VIDAS_MAX ? agora : ultimo + recargas * intervalo).toISOString(),
+  };
+}
+
+// Data de hoje no Brasil ("YYYY-MM-DD"). O banco usa o mesmo fuso para missões e sequência.
+export function hojeBrasil(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
 // ── Sequência ──────────────────────────────────────────────────────
 
 export function calcularSequencia(perfil: Perfil): { sequencia: number; bonusHoje: boolean } {
-  const hoje = new Date().toISOString().split("T")[0];
+  const hoje = hojeBrasil();
   const ultimoDia = perfil.sequencia_ultimo_dia;
   if (!ultimoDia) return { sequencia: perfil.sequencia, bonusHoje: false };
   const bonusHoje = ultimoDia === hoje;
@@ -133,34 +151,30 @@ export function verificarArmaduraDesbloqueios(
 
 // ── Persistência ───────────────────────────────────────────────────
 
-export async function carregarPerfil(userId: string): Promise<Perfil | null> {
-  const { data, error } = await supabase
-    .from("perfis")
-    .select("*")
-    .eq("id", userId)
-    .single();
-  if (error) return null;
+// Os pontos são calculados no banco (supabase/01-funcoes-do-jogo.sql).
+// Cada função devolve o perfil atualizado, ou null se não deu para salvar.
+async function chamarPerfil(funcao: string, args?: Record<string, unknown>): Promise<Perfil | null> {
+  const { data, error } = await supabase.rpc(funcao, args);
+  if (error) { console.error(funcao, error.message); return null; }
   return data as Perfil;
 }
 
-export async function garantirPerfil(userId: string, nome: string, email: string): Promise<Perfil | null> {
-  const existente = await carregarPerfil(userId);
-  if (existente) return existente;
-  await supabase.from("perfis").insert({ id: userId, nome, email });
-  return carregarPerfil(userId);
-}
+export const iniciarSessao = () => chamarPerfil("iniciar_sessao");
+export const perderVida = () => chamarPerfil("perder_vida");
+export const concluirMissao = (missaoId: string) => chamarPerfil("concluir_missao", { p_missao: missaoId });
+export const concluirQuiz = (trilha: "VT" | "NT" | "JESUS", capitulo: number, acertos: number, total: number, completo: boolean) =>
+  chamarPerfil("concluir_quiz", { p_trilha: trilha, p_capitulo: capitulo, p_acertos: acertos, p_total: total, p_completo: completo });
 
-export async function salvarProgresso(
-  userId: string,
-  trilha: "VT" | "NT" | "JESUS",
-  capituloId: string,
-  pontuacao: number,
-  completo: boolean
-) {
-  await supabase.from("progresso").upsert(
-    { user_id: userId, trilha, capitulo_id: capituloId, pontuacao, completo, atualizado_em: new Date().toISOString(), tentativas: 1 },
-    { onConflict: "user_id,trilha,capitulo_id", ignoreDuplicates: false }
-  );
+// Missão já concluída hoje em qualquer aparelho
+export async function carregarMissaoDoDia(userId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from("missoes_diarias")
+    .select("missao_id")
+    .eq("user_id", userId)
+    .eq("data", hojeBrasil())
+    .eq("completa", true)
+    .limit(1);
+  return data?.[0]?.missao_id ?? null;
 }
 
 export async function carregarProgresso(userId: string) {
@@ -171,26 +185,9 @@ export async function carregarProgresso(userId: string) {
   return data ?? [];
 }
 
-export async function atualizarPerfil(userId: string, updates: Partial<Perfil>) {
-  await supabase.from("perfis").update(updates).eq("id", userId);
-}
-
-export async function registrarLoginDiario(perfil: Perfil): Promise<Partial<Perfil>> {
-  const hoje = new Date().toISOString().split("T")[0];
-  if (perfil.sequencia_ultimo_dia === hoje) return {};
-
-  const ontem = new Date(Date.now() - 86400000).toISOString().split("T")[0];
-  const novaSequencia =
-    perfil.sequencia_ultimo_dia === ontem ? perfil.sequencia + 1 : 1;
-
-  const updates: Partial<Perfil> = {
-    talentos: perfil.talentos + TALENTOS_LOGIN_DIARIO,
-    sequencia: novaSequencia,
-    sequencia_max: Math.max(perfil.sequencia_max, novaSequencia),
-    sequencia_ultimo_dia: hoje,
-  };
-  await atualizarPerfil(perfil.id, updates);
-  return updates;
+export async function salvarPersonagem(userId: string, updates: Pick<Perfil, "personagem_tipo" | "personagem_cor">): Promise<boolean> {
+  const { error } = await supabase.from("perfis").update(updates).eq("id", userId);
+  return !error;
 }
 
 // ── Ranking & Admin ────────────────────────────────────────────────
@@ -209,27 +206,12 @@ export async function carregarRanking(limit = 50): Promise<PerfilRanking[]> {
 export type PerfilAdmin = Pick<Perfil, "id" | "nome" | "email" | "xp" | "talentos" | "sequencia" | "personagem_tipo" | "personagem_cor" | "criado_em">;
 
 export async function carregarTodosPerfis(): Promise<PerfilAdmin[]> {
-  const { data } = await supabase
-    .from("perfis")
-    .select("id, nome, email, xp, talentos, sequencia, personagem_tipo, personagem_cor, criado_em")
-    .order("criado_em", { ascending: false });
+  const { data } = await supabase.rpc("admin_listar_perfis");
   return (data ?? []) as PerfilAdmin[];
 }
 
+// Zera perfil, progresso e missões do usuário
 export async function resetarPerfilAdmin(userId: string): Promise<boolean> {
-  const { error } = await supabase.from("perfis").update({
-    xp: 0,
-    talentos: 50,
-    sequencia: 0,
-    sequencia_max: 0,
-    sequencia_ultimo_dia: null,
-    vidas: 5,
-    armadura: {},
-  }).eq("id", userId);
-  return !error;
-}
-
-export async function deletarProgressoAdmin(userId: string): Promise<boolean> {
-  const { error } = await supabase.from("progresso").delete().eq("user_id", userId);
+  const { error } = await supabase.rpc("admin_resetar_perfil", { p_id: userId });
   return !error;
 }
