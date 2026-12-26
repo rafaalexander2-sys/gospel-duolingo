@@ -104,7 +104,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 - Primeira vez paga o valor cheio. Repetir paga só o que melhorou em relação ao recorde, no mínimo 10 de Maná. A regra existe em dois lugares que precisam ficar iguais: `ganhoDoQuiz` (`gameEngine.ts`) e `concluir_etapa` (banco)
 - Recordes por etapa na tabela `etapas_concluidas`. Capítulo sem etapas usa etapa 0. Visitante usa `gq_recordes_demo`
-- SQL: `03-quiz-repetido.sql` antes do deploy, `04-desligar-funcao-antiga.sql` depois
+- SQL: `03-quiz-repetido.sql` e `04-desligar-funcao-antiga.sql`, já executados no Supabase em 2026-12-26
 
 ---
 
