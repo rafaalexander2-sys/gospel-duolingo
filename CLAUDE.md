@@ -80,7 +80,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ### [2026-12-26] Pontos no banco, modo visitante e correções
 
-- SQL em `supabase/`, na ordem: `00` e `00b` (já executados), `01-funcoes-do-jogo.sql` (antes do deploy) e `02-fechar-acesso.sql` (só depois do deploy)
+- SQL em `supabase/`, na ordem: `00`, `00b`, `01-funcoes-do-jogo.sql` e `02-fechar-acesso.sql`. **Todos já executados no Supabase em 2026-12-26**
 - Maná, Talentos, vidas, armadura e progresso são gravados só pelas funções do banco (`iniciar_sessao`, `perder_vida`, `concluir_quiz`, `concluir_missao`). Nunca atualizar `perfis` direto pelo app
 - Trilha, capítulo ou missão nova exige atualizar as validações em `concluir_quiz` / `concluir_missao`
 - Visitante (`ID_DEMO`) não grava no banco; progresso local em chaves `_demo`
