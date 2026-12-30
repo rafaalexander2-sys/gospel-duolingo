@@ -116,7 +116,8 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 - Avatar com `humor` (calmo, feliz, triste) respira, pisca e reage; sem a propriedade fica parado. Animações no fim de `globals.css`, desligadas com `prefers-reduced-motion`
 - Resultado em passos: pontos, nível novo, peça da armadura, chama (uma vez por dia)
 - Volume e efeitos (bloco `Volume e efeitos` em `globals.css`): botões que afundam, reflexo nos nós do mapa, sombra do avatar (`.palco`), olhos de acerto e erro, faíscas (`Estouro`), estrelas e raios no resultado
-- SQL: `05-licoes-curtas.sql`. **AINDA NÃO EXECUTADO no Supabase.** Executar junto com a publicação: sem ele, contas logadas não salvam etapas 2 e 3 nem a trilha nova
+- SQL: `05-licoes-curtas.sql`. Executado no Supabase em 2026-12-30
+- Revisão do conteúdo: linha protestante (66 livros, Bíblia como base; o que é só tradição sai ou é dito como tradição; sem tomar lado onde as igrejas divergem). `ROTEIRO` em `src/data/index.ts` define a ordem das perguntas por etapa, do fácil ao difícil e na ordem da história. As posições são as do arquivo de dados: não inserir pergunta no meio de um capítulo sem ajustar o `ROTEIRO`
 - Tela Premium avisa que a assinatura não está aberta. Nenhum benefício Premium existe no código
 - Textos do app sem travessão
 

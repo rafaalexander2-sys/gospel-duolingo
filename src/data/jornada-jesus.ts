@@ -145,7 +145,7 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "fato_fake",
         personagem: "jesus",
-        afirmacao: "{nome}, Jesus nasceu em Belém porque não havia lugar na estalagem.",
+        afirmacao: "{nome}, Jesus foi deitado numa manjedoura porque não havia lugar na hospedaria.",
         fato: true,
         explicacao: "Lucas 2:7. 'E não havia lugar para eles na estalagem.'",
       },
@@ -211,12 +211,12 @@ export const jornadaJesus: Capitulo[] = [
           "Linho, especiarias e ouro",
         ],
         resposta: 2,
-        explicacao: "Mateus 2:11. Ouro (realeza), incenso (divindade) e mirra (morte/sepultamento), três presentes proféticos.",
+        explicacao: "Mateus 2:11. O texto fala de três presentes, mas não diz quantos eram os magos.",
       },
       {
         tipo: "verdade_mito",
         personagem: "jesus",
-        mito: "{nome}, Herodes matou todas as crianças de Belém com até 2 anos.",
+        mito: "{nome}, Herodes mandou matar os meninos de até 2 anos em Belém.",
         fato: true,
         explicacao: "Mateus 2:16. Herodes, furioso por ter sido enganado pelos magos, mandou matar todos os meninos de 2 anos para baixo.",
       },
@@ -378,9 +378,9 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "verdade_mito",
         personagem: "jesus",
-        mito: "{nome}, Zaqueu era um homem de baixa estatura que subiu numa figueira para ver Jesus.",
-        fato: false,
-        explicacao: "Lucas 19:4. Zaqueu subiu numa sicômoro (amoreira-brava), não uma figueira.",
+        mito: "{nome}, Zaqueu era baixinho e subiu numa árvore para ver Jesus.",
+        fato: true,
+        explicacao: "Lucas 19:3-4. Era um sicômoro, uma árvore de galhos baixos, fácil de subir.",
       },
       {
         tipo: "multipla_escolha",
@@ -415,9 +415,9 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "fato_fake",
         personagem: "jesus",
-        afirmacao: "{nome}, Nicodemos foi visitar Jesus de noite por medo dos judeus.",
+        afirmacao: "{nome}, Nicodemos foi conversar com Jesus de noite.",
         fato: true,
-        explicacao: "João 3:2. 'Este foi ter com Jesus de noite', Nicodemos era fariseu e temia ser visto.",
+        explicacao: "João 3:1-2. O texto não explica o motivo do horário. Ele era um líder importante dos judeus.",
       },
     ],
   },
@@ -431,7 +431,7 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "fato_fake",
         personagem: "jesus",
-        afirmacao: "{nome}, foi Maria quem pediu a Jesus que fizesse o milagre das bodas de Caná.",
+        afirmacao: "{nome}, foi Maria quem avisou Jesus que o vinho tinha acabado em Caná.",
         fato: true,
         explicacao: "João 2:3. 'E, acabando-se o vinho, a mãe de Jesus disse-lhe: Não têm vinho.'",
       },
@@ -466,11 +466,7 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "personagem_misterio",
         personagem: "jesus",
-        pistas: [
-          "{nome}, era samaritana e fui buscar água no poço.",
-          "Jesus me pediu água mas revelou que tinha água viva para me dar.",
-          "Fui ao meu povo e disse: Vinde ver um homem que me disse tudo o que tenho feito.",
-        ],
+        pistas: ["Fui buscar água no poço ao meio-dia.", "Um judeu me pediu de beber, e eu estranhei.", "Corri para contar à cidade: vinde ver!"],
         opcoes: ["Maria Madalena", "Marta", "A mulher samaritana", "Susana"],
         resposta: 2,
         explicacao: "A mulher samaritana encontrou Jesus no poço de Jacó e se tornou a primeira missionária registrada (João 4).",
@@ -556,9 +552,9 @@ export const jornadaJesus: Capitulo[] = [
         tipo: "quem_disse",
         personagem: "jesus",
         frase: "Antes que Abraão existisse, Eu Sou.",
-        opcoes: ["Um anjo", "Moisés", "Jesus aos fariseus", "João Batista"],
+        opcoes: ["Um anjo", "Moisés", "Jesus", "João Batista"],
         resposta: 2,
-        explicacao: "João 8:58. Jesus usou o nome divino 'EU SOU' causando escândalo nos fariseus que tentaram apedrejá-lo.",
+        explicacao: "João 8:58. Quem ouvia entendeu o peso da frase e pegou em pedras.",
       },
       {
         tipo: "ordenar_eventos",
@@ -571,7 +567,7 @@ export const jornadaJesus: Capitulo[] = [
           "Multiplicação dos 5 pães",
         ],
         ordemCorreta: [1, 3, 2, 0],
-        explicacao: "Caná (1º milagre) → multiplicação dos pães → transfiguração → ressurreição de Lázaro (último grande sinal).",
+        explicacao: "Caná (1º milagre), depois multiplicação dos pães, depois transfiguração, depois ressurreição de Lázaro (último grande sinal).",
       },
     ],
   },
@@ -640,12 +636,8 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "personagem_misterio",
         personagem: "jesus",
-        pistas: [
-          "{nome}, era uma viúva pobre no Templo.",
-          "Dei apenas duas pequenas moedas na oferta.",
-          "Jesus disse que dei mais do que todos os ricos.",
-        ],
-        opcoes: ["Ana a profetisa", "A viúva de Naim", "A viúva pobre do Templo", "Maria de Betânia"],
+        pistas: ["Fui ao templo levar minha oferta.", "Eu só tinha duas moedinhas.", "Jesus disse que dei mais do que os ricos."],
+        opcoes: ["Ana, a profetisa", "Marta", "A viúva pobre", "Maria de Betânia"],
         resposta: 2,
         explicacao: "Marcos 12:41-44. Jesus observou a viúva e disse que ela dera mais que todos por dar tudo o que tinha.",
       },
@@ -676,7 +668,7 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "qual_numero",
         personagem: "jesus",
-        enunciado: "{nome}, quantas vezes Jesus pediu aos discípulos para vigiar no Getsêmani?",
+        enunciado: "{nome}, quantas vezes Jesus achou os discípulos dormindo no Getsêmani?",
         opcoes: ["1 vez", "2 vezes", "3 vezes", "4 vezes"],
         resposta: 2,
         explicacao: "Mateus 26:40-44. Jesus voltou três vezes e encontrou os discípulos dormindo.",
@@ -759,7 +751,7 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "verdade_mito",
         personagem: "jesus",
-        mito: "{nome}, havia escuridão sobre toda a terra nas três horas em que Jesus estava na cruz.",
+        mito: "{nome}, houve trevas do meio-dia às três da tarde enquanto Jesus estava na cruz.",
         fato: true,
         explicacao: "Mateus 27:45. 'Desde a hora sexta até a hora nona houve trevas sobre toda a terra.'",
       },
@@ -803,7 +795,7 @@ export const jornadaJesus: Capitulo[] = [
           "Este merecia morrer",
         ],
         resposta: 1,
-        explicacao: "Mateus 27:54. 'Verdadeiramente este era Filho de Deus!', um romano reconhecendo o que Israel rejeitou.",
+        explicacao: "Mateus 27:54. Um soldado romano reconheceu ali quem era Jesus.",
       },
       {
         tipo: "verdade_mito",
@@ -815,11 +807,7 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "personagem_misterio",
         personagem: "jesus",
-        pistas: [
-          "{nome}, era soldado romano que perfurou o lado de Jesus com uma lança.",
-          "Vi sangue e água sair do ferimento.",
-          "A tradição me chama de Longino.",
-        ],
+        pistas: ["Eu estava de serviço no dia da crucificação.", "Vi sangue e água saírem do lado dele.", "A Escritura já dizia: olharão para aquele que traspassaram."],
         opcoes: ["O centurião", "Simão de Cirene", "O soldado que perfurou Jesus", "O guarda do sepulcro"],
         resposta: 2,
         explicacao: "João 19:34. Um dos soldados abriu o lado de Jesus com uma lança e saiu sangue e água.",
@@ -863,7 +851,7 @@ export const jornadaJesus: Capitulo[] = [
           "Jesus entrega o espírito",
         ],
         ordemCorreta: [2, 1, 3, 0],
-        explicacao: "Pilatos lava as mãos → Jesus é crucificado → entrega o espírito → véu se rasga.",
+        explicacao: "Pilatos lava as mãos, depois Jesus é crucificado, depois entrega o espírito, depois véu se rasga.",
       },
     ],
   },
@@ -905,9 +893,9 @@ export const jornadaJesus: Capitulo[] = [
       {
         tipo: "verdade_mito",
         personagem: "jesus",
-        mito: "{nome}, Tomé só acreditou na ressurreição quando viu e tocou as marcas de Jesus.",
+        mito: "{nome}, Tomé disse que só acreditaria se visse as marcas de Jesus.",
         fato: true,
-        explicacao: "João 20:27-28. Jesus mostrou as marcas a Tomé, que exclamou 'Senhor meu e Deus meu!'",
+        explicacao: "João 20:25. Oito dias depois, Jesus apareceu e o convidou a tocar.",
       },
       {
         tipo: "fato_fake",

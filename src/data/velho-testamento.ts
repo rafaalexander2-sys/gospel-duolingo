@@ -157,7 +157,7 @@ export const velhoTestamento: Capitulo[] = [
         { tipo: "multipla_escolha", personagem: "moises", enunciado: "De onde Deus tirou a costela para criar Eva?", opcoes: ["Da terra", "Do próprio Deus", "De Adão", "De um animal"], resposta: 2, explicacao: "Gênesis 2:21-22. Deus fez Adão dormir e tirou uma costela." },
         { tipo: "onde_aconteceu", personagem: "moises", evento: "Adão e Eva viveram após serem criados por Deus", opcoes: ["Monte Sinai", "Jardim do Éden", "Terra de Canaã", "Cidade de Ur"], resposta: 1, explicacao: "Gênesis 2:8. 'E plantou o Senhor Deus um jardim no Éden.'" },
         { tipo: "quem_disse", personagem: "moises", frase: "Esta é osso dos meus ossos e carne da minha carne.", opcoes: ["Deus", "A serpente", "Adão", "Eva"], resposta: 2, explicacao: "Gênesis 2:23. Adão disse isso ao ver Eva pela primeira vez." },
-        { tipo: "verdade_mito", personagem: "moises", mito: "Eva recebeu esse nome porque foi tirada do varão.", fato: true, explicacao: "Gênesis 2:23. Adão a chamou de 'varoa' (isha) porque foi tirada do varão (ish). O nome Eva (Havá) vem de Gênesis 3:20." },
+        { tipo: "verdade_mito", personagem: "moises", mito: "O nome Eva significa 'tirada do varão'.", fato: false, explicacao: "Gênesis 3:20. Eva é ligada à palavra vida, por ser mãe de todos os viventes. 'Tirada do varão' explica a palavra varoa, em Gênesis 2:23." },
       ],
       // Etapa 4 — O jardim e a tentação
       [
@@ -269,7 +269,7 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "qual_numero",
         personagem: "joao",
-        enunciado: "Quantas pessoas entraram na arca com Noé?",
+        enunciado: "Contando com Noé, quantas pessoas entraram na arca?",
         opcoes: ["4 pessoas", "6 pessoas", "8 pessoas", "12 pessoas"],
         resposta: 2,
         explicacao: "Gênesis 7:13. Noé, sua esposa, seus 3 filhos e as esposas deles = 8 pessoas.",
@@ -300,14 +300,14 @@ export const velhoTestamento: Capitulo[] = [
           "A pomba volta com um ramo de oliveira",
         ],
         ordemCorreta: [1, 2, 3, 0],
-        explicacao: "Ordem: construção da arca → chuva de 40 dias → pomba com oliveira → aliança do arco-íris.",
+        explicacao: "Ordem: construção da arca, depois chuva de 40 dias, depois pomba com oliveira, depois aliança do arco-íris.",
       },
       {
         tipo: "verdade_mito",
         personagem: "joao",
-        mito: "A Bíblia descreve a arca de Noé com formato de barco tradicional.",
+        mito: "A Bíblia diz que a arca tinha formato de navio, com proa e popa.",
         fato: false,
-        explicacao: "A Bíblia descreve a arca com formato retangular (caixão/baú), não de barco. As medidas em Gênesis 6:15 indicam uma estrutura 300 côvados × 50 × 30.",
+        explicacao: "Gênesis 6:14-16. O texto dá só as medidas, os andares, a porta e a janela. O desenho de navio vem das ilustrações.",
       },
     ],
     etapas: [
@@ -322,9 +322,9 @@ export const velhoTestamento: Capitulo[] = [
       // Etapa 2 — O dilúvio
       [
         { tipo: "qual_numero", personagem: "joao", enunciado: "Quantos dias e noites durou a chuva do dilúvio?", opcoes: ["7 dias", "20 dias", "40 dias", "100 dias"], resposta: 2, explicacao: "Gênesis 7:12. 'E houve chuva sobre a terra quarenta dias e quarenta noites.'" },
-        { tipo: "qual_numero", personagem: "joao", enunciado: "Quantas pessoas entraram na arca com Noé?", opcoes: ["4 pessoas", "6 pessoas", "8 pessoas", "12 pessoas"], resposta: 2, explicacao: "Gênesis 7:13. Noé, sua esposa, seus 3 filhos e as esposas deles = 8 pessoas." },
+        { tipo: "qual_numero", personagem: "joao", enunciado: "Contando com Noé, quantas pessoas entraram na arca?", opcoes: ["4 pessoas", "6 pessoas", "8 pessoas", "12 pessoas"], resposta: 2, explicacao: "Gênesis 7:13. Noé, sua esposa, seus 3 filhos e as esposas deles = 8 pessoas." },
         { tipo: "fato_fake", personagem: "joao", afirmacao: "Depois do dilúvio, Deus prometeu nunca mais destruir a terra com água.", fato: true, explicacao: "Gênesis 9:11. 'Não haverá mais dilúvio para destruir a terra.'" },
-        { tipo: "ordenar_eventos", personagem: "joao", enunciado: "Ordem dos eventos do dilúvio:", eventos: ["Deus estabelece o arco-íris", "Noé recebe a ordem de construir a arca", "Chuva por 40 dias e noites", "Pomba volta com ramo de oliveira"], ordemCorreta: [1, 2, 3, 0], explicacao: "Construção → chuva → pomba → aliança do arco-íris." },
+        { tipo: "ordenar_eventos", personagem: "joao", enunciado: "Ordem dos eventos do dilúvio:", eventos: ["Deus estabelece o arco-íris", "Noé recebe a ordem de construir a arca", "Chuva por 40 dias e noites", "Pomba volta com ramo de oliveira"], ordemCorreta: [1, 2, 3, 0], explicacao: "Construção, depois chuva, depois pomba, depois aliança do arco-íris." },
         { tipo: "completar_versiculo", personagem: "joao", versiculo: "E pus o meu ___ nas nuvens, o qual será por sinal da aliança entre mim e a terra.", referencia: "Gênesis 9:13", opcoes: ["trovão", "arco-íris", "anjo", "sol"], resposta: 1, explicacao: "O arco-íris foi o sinal da aliança de Deus com Noé e toda a criação." },
       ],
       // Etapa 3 — A arca
@@ -333,11 +333,11 @@ export const velhoTestamento: Capitulo[] = [
         { tipo: "multipla_escolha", personagem: "joao", enunciado: "O que a pomba trouxe no bico quando voltou pela segunda vez?", opcoes: ["Um galho de cedro", "Uma folha de oliveira", "Uma espiga de trigo", "Uma flor do campo"], resposta: 1, explicacao: "Gênesis 8:11. A pomba voltou com uma folha de oliveira." },
         { tipo: "fato_fake", personagem: "joao", afirmacao: "A arca de Noé pousou no Monte Sinai após o dilúvio.", fato: false, explicacao: "Gênesis 8:4. A arca repousou sobre os montes de Ararate, não no Sinai." },
         { tipo: "onde_aconteceu", personagem: "joao", evento: "A arca de Noé encalhou após as águas baixarem", opcoes: ["Monte Sinai", "Monte Carmelo", "Montes de Ararate", "Monte Nebo"], resposta: 2, explicacao: "Gênesis 8:4. 'E a arca repousou no sétimo mês... sobre os montes de Ararate.'" },
-        { tipo: "verdade_mito", personagem: "joao", mito: "A Bíblia descreve a arca de Noé com formato de barco tradicional.", fato: false, explicacao: "A Bíblia descreve a arca com formato retangular, não de barco (Gênesis 6:15)." },
+        { tipo: "verdade_mito", personagem: "joao", mito: "A Bíblia diz que a arca tinha formato de navio, com proa e popa.", fato: false, explicacao: "Gênesis 6:14-16. O texto dá só as medidas, os andares, a porta e a janela. O desenho de navio vem das ilustrações." },
       ],
       // Etapa 4 — Detalhes e aliança
       [
-        { tipo: "qual_numero", personagem: "joao", enunciado: "Quantos dias Noé esperou para soltar a pomba pela primeira vez?", opcoes: ["7 dias", "14 dias", "21 dias", "40 dias"], resposta: 0, explicacao: "Gênesis 8:10. Noé esperou 7 dias entre as solturas da pomba." },
+        { tipo: "qual_numero", personagem: "joao", enunciado: "Quantos dias Noé esperou entre soltar a pomba uma vez e soltar de novo?", opcoes: ["7 dias", "14 dias", "21 dias", "40 dias"], resposta: 0, explicacao: "Gênesis 8:10 e 12. Ele esperou sete dias a cada vez." },
         { tipo: "multipla_escolha", personagem: "joao", enunciado: "Qual foi o sinal da aliança que Deus fez com Noé?", opcoes: ["Uma estrela brilhante", "Um arco-íris", "Uma pomba branca", "Uma chama de fogo"], resposta: 1, explicacao: "Gênesis 9:13. O arco-íris nas nuvens foi o sinal da aliança." },
         { tipo: "fato_fake", personagem: "joao", afirmacao: "A aliança do arco-íris foi feita apenas com Noé e seus filhos.", fato: false, explicacao: "Gênesis 9:12-17. A aliança foi com Noé, seus descendentes E com 'toda alma vivente', toda criação." },
         { tipo: "qual_livro", personagem: "joao", enunciado: "Em qual livro da Bíblia está a história completa do dilúvio?", opcoes: ["Êxodo", "Números", "Gênesis", "Deuteronômio"], resposta: 2, explicacao: "O relato do dilúvio está em Gênesis, capítulos 6 a 9." },
@@ -346,9 +346,9 @@ export const velhoTestamento: Capitulo[] = [
       // Etapa 5 — Desafio final
       [
         { tipo: "fato_fake", personagem: "joao", afirmacao: "Noé construiu um altar e ofereceu holocaustos a Deus após sair da arca.", fato: true, explicacao: "Gênesis 8:20. A primeira ação de Noé ao sair da arca foi construir um altar para Deus." },
-        { tipo: "multipla_escolha", personagem: "joao", enunciado: "Por que Deus decidiu enviar o dilúvio?", opcoes: ["Por desobedinência de Noé", "Pela maldade e corrupção dos homens", "Por causa de uma guerra", "Para testar a fé de Abraão"], resposta: 1, explicacao: "Gênesis 6:5-7. 'E viu o Senhor que era muita a maldade dos homens na terra.'" },
+        { tipo: "multipla_escolha", personagem: "joao", enunciado: "Por que Deus decidiu enviar o dilúvio?", opcoes: ["Por desobediência de Noé", "Pela maldade e corrupção dos homens", "Por causa de uma guerra", "Para testar a fé de Abraão"], resposta: 1, explicacao: "Gênesis 6:5-7. 'E viu o Senhor que era muita a maldade dos homens na terra.'" },
         { tipo: "completar_versiculo", personagem: "joao", versiculo: "Noé, porém, achou ___ aos olhos do Senhor.", referencia: "Gênesis 6:8", opcoes: ["riqueza", "graça", "poder", "sabedoria"], resposta: 1, explicacao: "Gênesis 6:8. Noé encontrou graça diante de Deus, por isso foi escolhido." },
-        { tipo: "qual_numero", personagem: "joao", enunciado: "Quantos dias Noé esperou até que as águas secassem completamente da terra?", opcoes: ["150 dias", "200 dias", "365 dias", "40 dias"], resposta: 2, explicacao: "Do início das chuvas até a terra secar completamente passaram aproximadamente um ano (Gênesis 7:11 → 8:14)." },
+        { tipo: "qual_numero", personagem: "joao", enunciado: "Mais ou menos quanto tempo Noé passou dentro da arca?", opcoes: ["40 dias", "5 meses", "1 ano", "7 anos"], resposta: 2, explicacao: "Gênesis 7:11 a 8:14. A chuva durou 40 dias, mas a terra só secou cerca de um ano depois." },
         { tipo: "verdade_mito", personagem: "joao", mito: "Deus se arrependeu de ter criado o ser humano antes do dilúvio.", fato: true, explicacao: "Gênesis 6:6. 'E arrependeu-se o Senhor de haver feito o homem na terra, e pesou-lhe isso no coração.'" },
       ],
     ],
@@ -413,10 +413,10 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "multipla_escolha",
         personagem: "moises",
-        enunciado: "Quantos filhos Jacó teve no total?",
+        enunciado: "Quantos filhos homens Jacó teve?",
         opcoes: ["10 filhos", "11 filhos", "12 filhos", "14 filhos"],
         resposta: 2,
-        explicacao: "Jacó teve 12 filhos que se tornaram os patriarcas das 12 tribos de Israel.",
+        explicacao: "Gênesis 35:22. Foram 12 filhos, que deram origem às tribos de Israel. Ele também teve uma filha, Diná.",
       },
       {
         tipo: "onde_aconteceu",
@@ -471,14 +471,14 @@ export const velhoTestamento: Capitulo[] = [
         enunciado: "Ordene os patriarcas pela ordem em que viveram:",
         eventos: ["Jacó", "José", "Abraão", "Isaque"],
         ordemCorreta: [2, 3, 0, 1],
-        explicacao: "A ordem é: Abraão → Isaque (seu filho) → Jacó (filho de Isaque) → José (filho de Jacó).",
+        explicacao: "A ordem é: Abraão, depois Isaque (seu filho), depois Jacó (filho de Isaque), depois José (filho de Jacó).",
       },
       {
         tipo: "verdade_mito",
         personagem: "moises",
-        mito: "A Bíblia diz que a mulher de Ló se transformou em estátua de açúcar.",
-        fato: false,
-        explicacao: "Gênesis 19:26. Ela se transformou em estátua de sal, não de açúcar, ao olhar para trás enquanto fugia de Sodoma.",
+        mito: "A mulher de Ló virou uma estátua de sal ao olhar para trás.",
+        fato: true,
+        explicacao: "Gênesis 19:26. A ordem era fugir sem olhar para trás.",
       },
     ],
   },
@@ -521,9 +521,9 @@ export const velhoTestamento: Capitulo[] = [
         tipo: "onde_aconteceu",
         personagem: "moises",
         evento: "Deus apareceu a Moisés pela primeira vez na sarça ardente",
-        opcoes: ["No palácio do faraó", "No deserto do Sinai", "Às margens do Nilo", "Em Canaã"],
+        opcoes: ["No palácio do faraó", "No monte Horebe", "Às margens do Nilo", "Em Canaã"],
         resposta: 1,
-        explicacao: "Êxodo 3:1-2. Moisés estava no monte Horebe (Sinai) apascentando ovelhas quando viu a sarça que ardia sem se consumir.",
+        explicacao: "Êxodo 3:1-2. Moisés cuidava das ovelhas do sogro perto do Horebe, também chamado Sinai.",
       },
       {
         tipo: "quem_disse",
@@ -587,7 +587,7 @@ export const velhoTestamento: Capitulo[] = [
           "A sarça ardente e o chamado de Moisés",
         ],
         ordemCorreta: [1, 3, 2, 0],
-        explicacao: "Nascimento → sarça ardente → as pragas → travessia do mar.",
+        explicacao: "Nascimento, depois sarça ardente, depois as pragas, depois travessia do mar.",
       },
       {
         tipo: "multipla_escolha",
@@ -670,7 +670,7 @@ export const velhoTestamento: Capitulo[] = [
         personagem: "moises",
         mito: "O sábado é mencionado nos 10 mandamentos.",
         fato: true,
-        explicacao: "Êxodo 20:8-11. 'Lembra-te do dia do sábado para o santificar' é o quarto mandamento.",
+        explicacao: "Êxodo 20:8-11. 'Lembra-te do dia do sábado, para o santificar.'",
       },
       {
         tipo: "onde_aconteceu",
@@ -731,10 +731,10 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "multipla_escolha",
         personagem: "moises",
-        enunciado: "Qual mandamento proíbe cobiçar?",
-        opcoes: ["7º mandamento", "8º mandamento", "9º mandamento", "10º mandamento"],
-        resposta: 3,
-        explicacao: "Êxodo 20:17. 'Não cobiçarás' é o décimo e último mandamento.",
+        enunciado: "Qual é o assunto do final da lista dos mandamentos?",
+        opcoes: ["Não matar", "Não cobiçar", "Guardar o sábado", "Honrar pai e mãe"],
+        resposta: 1,
+        explicacao: "Êxodo 20:17. A lista termina falando do desejo, e não só das atitudes.",
       },
       {
         tipo: "fato_fake",
@@ -746,22 +746,17 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "verdade_mito",
         personagem: "moises",
-        mito: "O mandamento 'Não matarás' proíbe qualquer tipo de morte, incluindo guerras e pena de morte.",
-        fato: false,
-        explicacao: "O hebraico usa 'ratsach' (assassinato ilícito), não 'harag' (matar em geral). A própria Torah ordena pena de morte em certos casos, mostrando que o mandamento proíbe o homicídio pessoal injustificado.",
+        mito: "Moisés passou 40 dias no monte sem comer nem beber.",
+        fato: true,
+        explicacao: "Êxodo 34:28. Foi quando recebeu as segundas tábuas.",
       },
       {
         tipo: "ordenar_eventos",
         personagem: "moises",
         enunciado: "Ordene os eventos no monte Sinai:",
-        eventos: [
-          "Moisés desce com as novas tábuas e o rosto resplandecendo",
-          "Moisés quebra as primeiras tábuas ao ver o bezerro de ouro",
-          "Deus desceu sobre o monte em fogo e trovão",
-          "O povo promete obedecer a Deus",
-        ],
-        ordemCorreta: [2, 3, 1, 0],
-        explicacao: "Deus desce → povo promete → bezerro de ouro e tábuas quebradas → novas tábuas e rosto resplandecente.",
+        eventos: ["Moisés desce com as novas tábuas", "Moisés quebra as primeiras tábuas", "Deus desce sobre o monte em fogo", "O povo acampa diante do Sinai"],
+        ordemCorreta: [3, 2, 1, 0],
+        explicacao: "Êxodo 19 a 34. Entre a primeira e a segunda entrega está o bezerro de ouro.",
       },
     ],
   },
@@ -856,7 +851,7 @@ export const velhoTestamento: Capitulo[] = [
         enunciado: "Em quantas tribos Israel foi dividido ao entrar em Canaã?",
         opcoes: ["10 tribos", "11 tribos", "12 tribos", "13 tribos"],
         resposta: 2,
-        explicacao: "As 12 tribos descendent dos 12 filhos de Jacó receberam porções da terra (exceto Levi, que recebeu cidades especiais).",
+        explicacao: "As 12 tribos que vinham dos 12 filhos de Jacó receberam porções da terra (exceto Levi, que recebeu cidades especiais).",
       },
       {
         tipo: "fato_fake",
@@ -900,7 +895,7 @@ export const velhoTestamento: Capitulo[] = [
           "Queda dos muros de Jericó",
         ],
         ordemCorreta: [1, 2, 3, 0],
-        explicacao: "Espias → travessia do Jordão → queda de Jericó → divisão da terra.",
+        explicacao: "Espias, depois travessia do Jordão, depois queda de Jericó, depois divisão da terra.",
       },
     ],
   },
@@ -1095,9 +1090,9 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "verdade_mito",
         personagem: "moises",
-        mito: "O profeta Elias nunca morreu, foi levado ao céu em um carro de fogo.",
+        mito: "A Bíblia conta que Elias foi levado ao céu sem passar pela morte.",
         fato: true,
-        explicacao: "2 Reis 2:11. 'E sucedeu que, indo eles andando e falando, eis que apareceu um carro de fogo... e Elias subiu ao céu num redemoinho.'",
+        explicacao: "2 Reis 2:11. Ele subiu num redemoinho, e um carro de fogo o separou de Eliseu.",
       },
       {
         tipo: "onde_aconteceu",
@@ -1125,11 +1120,7 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "personagem_misterio",
         personagem: "moises",
-        pistas: [
-          "Fui um dos mais jovens profetas chamados por Deus.",
-          "Vi a visão do vale dos ossos secos que voltaram a viver.",
-          "Profetizei no exílio da Babilônia.",
-        ],
+        pistas: ["Eu era de família de sacerdotes.", "Profetizei no exílio da Babilônia.", "Vi um vale de ossos secos que voltaram a viver."],
         opcoes: ["Daniel", "Ezequiel", "Amós", "Oséias"],
         resposta: 1,
         explicacao: "Ezequiel teve a famosa visão dos ossos secos (Ezequiel 37) e profetizou durante o exílio babilônico.",
@@ -1146,7 +1137,7 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "multipla_escolha",
         personagem: "moises",
-        enunciado: "Em qual cidade Nínive foi que Jonas pregou o arrependimento?",
+        enunciado: "Em qual cidade Jonas pregou?",
         opcoes: ["Babilônia", "Nínive", "Damasco", "Tiro"],
         resposta: 1,
         explicacao: "Jonas 3:2-3. Deus enviou Jonas a Nínive, capital da Assíria, uma das maiores cidades do mundo antigo.",
@@ -1169,7 +1160,7 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "verdade_mito",
         personagem: "moises",
-        mito: "O profeta Moisés escreveu os cinco primeiros livros da Bíblia.",
+        mito: "A tradição atribui a Moisés os cinco primeiros livros da Bíblia.",
         fato: true,
         explicacao: "A tradição judaica e cristã atribui a Moisés a autoria do Pentateuco (Gênesis, Êxodo, Levítico, Números e Deuteronômio).",
       },
@@ -1205,9 +1196,9 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "fato_fake",
         personagem: "davi",
-        afirmacao: "O povo de Israel foi levado cativo para a Babilônia por causa da idolatria e desobediência a Deus.",
+        afirmacao: "O povo de Judá foi levado para a Babilônia depois de abandonar a aliança com Deus.",
         fato: true,
-        explicacao: "2 Reis 17 e 2 Crônicas 36, o exílio foi consequência do abandono de Deus e da aliança pelo povo.",
+        explicacao: "2 Crônicas 36:14-20. Deus avisou muitas vezes pelos profetas antes disso.",
       },
       {
         tipo: "multipla_escolha",
@@ -1227,23 +1218,18 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "multipla_escolha",
         personagem: "davi",
-        enunciado: "O que Rute disse a sua sogra Noemi quando ela tentou mandar Rute voltar para casa?",
-        opcoes: [
-          "Voltarei para minha terra e meus deuses",
-          "Para onde tu fores, irei eu; onde tu pousares, pousarei",
-          "Não posso ficar contigo para sempre",
-          "Que Deus me ajude a voltar logo",
-        ],
+        enunciado: "O que os babilônios fizeram com o templo de Jerusalém?",
+        opcoes: ["Transformaram em palácio", "Queimaram", "Deixaram intacto", "Venderam"],
         resposta: 1,
-        explicacao: "Rute 1:16. A declaração de lealdade de Rute é um dos textos mais belos sobre amor e fidelidade da Bíblia.",
+        explicacao: "2 Reis 25:8-9. Queimaram o templo, o palácio e as casas da cidade.",
       },
       {
-        tipo: "onde_aconteceu",
+        tipo: "multipla_escolha",
         personagem: "davi",
-        evento: "Daniel foi lançado na cova dos leões",
-        opcoes: ["Jerusalém", "Babilônia", "Pérsia (Média-Pérsia)", "Egito"],
+        enunciado: "Qual rei mandou Daniel para a cova dos leões?",
+        opcoes: ["Nabucodonosor", "Ciro", "Dario", "Assuero"],
         resposta: 2,
-        explicacao: "Daniel 6. O episódio da cova dos leões aconteceu durante o reino de Dario, o Medo, na Pérsia.",
+        explicacao: "Daniel 6:1-16. O rei gostava de Daniel, mas ficou preso à lei que tinha assinado.",
       },
       {
         tipo: "fato_fake",
@@ -1304,9 +1290,9 @@ export const velhoTestamento: Capitulo[] = [
       {
         tipo: "fato_fake",
         personagem: "davi",
-        afirmacao: "O livro de Jó faz parte dos livros poéticos do Antigo Testamento.",
+        afirmacao: "Quem voltou do exílio reconstruiu o altar antes do templo.",
         fato: true,
-        explicacao: "Jó, Salmos, Provérbios, Eclesiastes e Cantares de Salomão compõem os livros poéticos/sapienciais do AT.",
+        explicacao: "Esdras 3:2-6. Eles voltaram a adorar antes mesmo de lançar o alicerce.",
       },
       {
         tipo: "ordenar_eventos",
@@ -1318,8 +1304,8 @@ export const velhoTestamento: Capitulo[] = [
           "Jerusalém é destruída e o povo levado à Babilônia",
           "Esdras lê a Lei ao povo reunido",
         ],
-        ordemCorreta: [2, 1, 3, 0],
-        explicacao: "Exílio na Babilônia → decreto de Ciro → Esdras lê a Lei → Neemias constrói os muros.",
+        ordemCorreta: [2, 1, 0, 3],
+        explicacao: "2 Reis 25, Esdras 1, Neemias 6 e 8. A leitura da Lei em praça aconteceu depois dos muros prontos.",
       },
     ],
   },

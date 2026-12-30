@@ -8,8 +8,6 @@ import { HISTORIAS } from "./historias";
 export type TrilhaId = "VT" | "NT" | "JESUS" | "HEROIS";
 export type CapituloPronto = Capitulo & { etapas: Questao[][] };
 
-export const PERGUNTAS_POR_ETAPA = 5;
-
 // Versículo curto de completar vira versículo de montar, para variar o exercício
 function variar(q: Questao, etapa: number): Questao {
   if (q.tipo !== "completar_versiculo" || etapa === 0) return q;
@@ -19,11 +17,52 @@ function variar(q: Questao, etapa: number): Questao {
   return { tipo: "montar_versiculo", personagem: q.personagem, versiculo, referencia: q.referencia, extras, explicacao: q.explicacao };
 }
 
-// Capítulo de 15 perguntas vira 3 etapas de 5. O banco valida esses números em concluir_etapa.
+// Ordem das perguntas de cada capítulo: uma lista por etapa, do mais fácil ao mais difícil,
+// e na ordem da história dentro da etapa. Os números são as posições no arquivo de dados.
+const ROTEIRO: Record<number, number[][]> = {
+  1: [[0, 20, 1, 2, 4], [6, 7, 8, 9, 5], [10, 21, 12, 17, 11], [13, 22, 14, 15, 19], [3, 23, 16, 18, 24]],
+  2: [[21, 3, 1, 22, 2], [6, 5, 10, 11, 16], [18, 7, 13, 20, 9], [14, 0, 4, 12, 15], [24, 23, 19, 17, 8]],
+  3: [[10, 0, 6, 4, 11], [2, 14, 7, 12, 8], [1, 9, 3, 5, 13]],
+  4: [[2, 9, 5, 0, 7], [3, 6, 11, 1, 12], [4, 8, 13, 14, 10]],
+  5: [[5, 0, 1, 4, 6], [8, 3, 7, 12, 10], [9, 2, 13, 11, 14]],
+  6: [[0, 12, 1, 2, 9], [8, 3, 5, 13, 11], [4, 6, 7, 10, 14]],
+  7: [[0, 2, 7, 3, 8], [9, 1, 5, 4, 14], [11, 12, 13, 6, 10]],
+  8: [[0, 1, 11, 2, 8], [6, 5, 4, 3, 10], [14, 7, 12, 13, 9]],
+  9: [[2, 10, 3, 0, 4], [5, 8, 6, 1, 9], [12, 13, 11, 7, 14]],
+  10: [[2, 0, 7, 11, 6], [13, 4, 3, 14, 9], [8, 5, 1, 12, 10]],
+  11: [[0, 7, 1, 3, 4], [8, 11, 2, 5, 10], [9, 6, 12, 13, 14]],
+  12: [[0, 6, 1, 2, 3], [12, 5, 8, 4, 9], [13, 10, 7, 14, 11]],
+  13: [[9, 7, 13, 10, 0], [1, 6, 12, 8, 2], [3, 4, 5, 11, 14]],
+  14: [[0, 2, 11, 13, 6], [8, 1, 4, 3, 10], [12, 5, 7, 9, 14]],
+  15: [[0, 2, 6, 12, 1], [9, 10, 3, 7, 5], [11, 13, 4, 8, 14]],
+  16: [[1, 9, 0, 6, 8], [3, 10, 5, 12, 14], [13, 11, 4, 2, 7]],
+  17: [[5, 2, 1, 6, 0], [7, 8, 10, 3, 4], [13, 9, 12, 11, 14]],
+  18: [[10, 0, 6, 5, 13], [4, 1, 9, 7, 11], [2, 8, 12, 3, 14]],
+  100: [[0, 2, 8, 7, 13], [1, 5, 4, 10, 9], [3, 12, 11, 14, 6]],
+  101: [[1, 4, 3, 5, 7], [0, 2, 6, 8, 10], [9, 11, 12, 13, 14]],
+  102: [[0, 2, 3, 10, 12], [1, 6, 8, 11, 13], [4, 5, 7, 9, 14]],
+  103: [[0, 2, 4, 8, 9], [1, 3, 6, 11, 12], [5, 7, 13, 10, 14]],
+  104: [[0, 1, 3, 9, 13], [2, 4, 6, 8, 12], [5, 7, 10, 11, 14]],
+  105: [[1, 11, 12, 3, 6], [0, 4, 5, 7, 8], [2, 13, 9, 10, 14]],
+  106: [[0, 2, 3, 6, 8], [1, 9, 5, 12, 13], [11, 4, 10, 7, 14]],
+};
+
+// O banco valida o número de etapas e de perguntas em concluir_etapa.
 function preparar(cap: Capitulo): CapituloPronto {
-  const etapas = cap.etapas ?? Array.from({ length: Math.ceil(cap.perguntas.length / PERGUNTAS_POR_ETAPA) }, (_, i) =>
-    cap.perguntas.slice(i * PERGUNTAS_POR_ETAPA, (i + 1) * PERGUNTAS_POR_ETAPA));
+  const todas = cap.etapas?.flat() ?? cap.perguntas;
+  const etapas = ROTEIRO[cap.id]?.map(ordem => ordem.map(i => todas[i])) ?? cap.etapas ?? [todas];
   return { ...cap, etapas: etapas.map((qs, i) => qs.map(q => variar(q, i))) };
+}
+
+const NOMES_DAS_ETAPAS: Record<number, string[]> = {
+  1: ["O começo", "Os dias da criação", "O primeiro casal", "A escolha", "Fora do jardim"],
+  2: ["O chamado", "A chuva", "Terra firme", "Os detalhes", "A aliança"],
+};
+
+export function dadosDaEtapa(cap: CapituloPronto, i: number) {
+  const nomes = NOMES_DAS_ETAPAS[cap.id] ?? (cap.id > 200 ? ["O começo", "A prova", "O desfecho"] : ["Conhecer", "Entender", "Ir mais fundo"]);
+  const nivel = cap.etapas.length === 1 ? 0 : i / (cap.etapas.length - 1);
+  return { nome: nomes[i] ?? "Desafio", dificuldade: nivel < 0.4 ? "Fácil" : nivel < 0.8 ? "Médio" : "Difícil" };
 }
 
 export const TRILHAS: Record<TrilhaId, { titulo: string; sub: string; rosto: string; capitulos: CapituloPronto[] }> = {

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Questao, Capitulo } from "@/types";
-import { TRILHAS, historiaDaEtapa, prepararQuestao, semPontuacao, type TrilhaId, type CapituloPronto } from "@/data";
+import { TRILHAS, historiaDaEtapa, prepararQuestao, dadosDaEtapa, semPontuacao, type TrilhaId, type CapituloPronto } from "@/data";
 import { Confete, Contador, CombinarPares, TelaHistoria, Estouro, Estrelas, Chama } from "@/components/Efeitos";
 import { supabase, supabaseConfigured, Perfil } from "@/lib/supabase";
 import {
@@ -1446,11 +1446,10 @@ function TelaMissoes({
 function TelaEtapas({
   capitulo, trilha, progressoEtapas, onEtapa, onVoltar,
 }: {
-  capitulo: Capitulo; trilha: Trilha; progressoEtapas: number;
+  capitulo: CapituloPronto; trilha: Trilha; progressoEtapas: number;
   onEtapa: (idx: number) => void; onVoltar: () => void;
 }) {
-  const etapas = capitulo.etapas ?? [];
-  const nomes = ["Iniciante", "Aprendiz", "Conhecedor", "Sábio", "Mestre"];
+  const { etapas } = capitulo;
 
   return (
     <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
@@ -1511,10 +1510,10 @@ function TelaEtapas({
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: "13px", fontWeight: "700", color: atual ? "white" : completa ? DS.blue : DS.t0 }}>
-                    Etapa {i + 1} · {nomes[i] ?? "Desafio"}
+                    Etapa {i + 1}: {dadosDaEtapa(capitulo, i).nome}
                   </div>
                   <div style={{ fontSize: "11px", color: atual ? "rgba(255,255,255,0.7)" : DS.t2, marginTop: "2px" }}>
-                    {etapa.length} questões
+                    {dadosDaEtapa(capitulo, i).dificuldade}, {etapa.length} questões
                   </div>
                 </div>
                 {completa && (
