@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 146 472 718" width="472" height="718">
+<defs><clipPath id="profeta-body"><path d="M62,828 L62,352 A200,200 0 0 1 262,152 L322,152 A200,200 0 0 1 522,352 L522,828 A30,30 0 0 1 492,858 L92,858 A30,30 0 0 1 62,828 Z"/></clipPath></defs><g clip-path="url(#profeta-body)"><path d="M0,0 H760 V900 H0 Z" fill="#5D3F8C"/><rect x="0" y="575" width="760" height="325" rx="0" fill="#6B4A9E"/><rect x="0" y="738" width="760" height="64" rx="0" fill="#54387F"/><rect x="128" y="802" width="332" height="98" rx="0" fill="#7A58AF"/></g>
+<path d="M112,470 L112,420 C112,330 200,302 250,296 C275,292 290,286 295,274 C300,286 315,292 340,296 C390,302 478,330 478,420 L478,470 Z" fill="#F8C17D"/>
+<path d="M118,468 C170,452 230,452 262,455 C278,456 290,450 295,440 C300,450 312,456 328,455 C360,452 420,452 472,468 L472,560 C462,620 400,650 295,650 C190,650 130,620 120,560 Z" fill="#8D8A88"/>
+<g><ellipse cx="219" cy="403" rx="56" ry="57" fill="#FFFFFF"/><ellipse cx="368" cy="403" rx="56" ry="57" fill="#FFFFFF"/><circle cx="237" cy="403" r="40" fill="#0B0B0B"/><circle cx="350" cy="403" r="40" fill="#0B0B0B"/></g>
+<path d="M266,513 Q295,540 324,513 Q295,522 266,513 Z" fill="#6F6C6A"/>
+<rect x="180" y="676" width="230" height="120" rx="0" fill="#FFF3D1"/><rect x="158" y="662" width="30" height="148" rx="15" fill="#C08A3E"/><rect x="402" y="662" width="30" height="148" rx="15" fill="#C08A3E"/><path d="M212,706 L378,706 M212,736 L378,736 M212,766 L330,766" fill="none" stroke="#D9B766" stroke-width="10" stroke-linecap="round"/>
+</svg>

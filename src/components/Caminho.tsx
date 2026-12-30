@@ -22,7 +22,7 @@ export function Caminho({ trilha, completos, etapasFeitas, recordes, mascote, on
   aviso?: React.ReactNode;
   fim: React.ReactNode; // aparece quando a trilha inteira está feita
 }) {
-  const { capitulos, titulo } = TRILHAS[trilha];
+  const { capitulos, titulo, grupo } = TRILHAS[trilha];
   const [aberta, setAberta] = useState<string | null>(null);
   const atualRef = useRef<HTMLDivElement>(null);
   const idxAtual = capitulos.findIndex(c => !completos.has(`${trilha}_${c.id}`));
@@ -37,7 +37,7 @@ export function Caminho({ trilha, completos, etapasFeitas, recordes, mascote, on
         const chave = `${trilha}_${cap.id}`, completo = completos.has(chave);
         const total = cap.etapas.length;
         const feitas = completo ? total : Math.min(etapasFeitas[chave] ?? 0, total - 1);
-        const liberado = c === 0 || completo || completos.has(`${trilha}_${capitulos[c - 1].id}`);
+        const liberado = c === 0 || grupo === "tema" || completo || completos.has(`${trilha}_${capitulos[c - 1].id}`);
         const lado = c % 2 ? 1 : -1;
         const [cor, sombra] = CORES[c % CORES.length];
         return (
@@ -49,15 +49,16 @@ export function Caminho({ trilha, completos, etapasFeitas, recordes, mascote, on
                 const trofeu = etapa === null, id = `${cap.id}_${i}`;
                 const feita = trofeu ? completo : i < feitas;
                 const atual = !trofeu && liberado && !completo && i === feitas;
+                const destaque = atual && c === idxAtual; // num tema há vários capítulos abertos, e só um leva o Começar
                 const aceso = feita || atual;
                 const melhor = recordes[`${chave}_${i}`];
                 const { nome, dificuldade } = trofeu ? { nome: "Troféu", dificuldade: "" } : dadosDaEtapa(cap, i);
                 return (
-                  <div key={i} ref={atual ? atualRef : undefined} data-etapa={c === 0 ? i : undefined}
-                    className={`no${atual && i > 0 ? " no-atual" : ""}${aceso ? "" : " no-off"}${trofeu && feita ? " no-ouro" : ""}`}
+                  <div key={i} ref={destaque ? atualRef : undefined} data-etapa={c === 0 ? i : undefined}
+                    className={`no${destaque && i > 0 ? " no-atual" : ""}${aceso ? "" : " no-off"}${trofeu && feita ? " no-ouro" : ""}`}
                     style={{ "--dx": `${DESVIOS[i % DESVIOS.length] * lado}px`, zIndex: aberta === id ? 20 : undefined } as React.CSSProperties}>
-                    {atual && <svg className="aro" viewBox="0 0 108 104" aria-hidden><ellipse cx="54" cy="52" rx="50" ry="48" fill="none" stroke="#E3E8F0" strokeWidth="8" /></svg>}
-                    {atual && aberta !== id && <div className="chamada">Começar</div>}
+                    {destaque && <svg className="aro" viewBox="0 0 108 104" aria-hidden><ellipse cx="54" cy="52" rx="50" ry="48" fill="none" stroke="#E3E8F0" strokeWidth="8" /></svg>}
+                    {destaque && aberta !== id && <div className="chamada">Começar</div>}
                     <button className="bola" aria-expanded={aberta === id}
                       aria-label={trofeu ? `Troféu de ${cap.titulo}` : `Etapa ${i + 1} de ${cap.titulo}${feita ? ", feita" : atual ? "" : ", bloqueada"}`}
                       onClick={e => { e.stopPropagation(); setAberta(aberta === id ? null : id); }}>

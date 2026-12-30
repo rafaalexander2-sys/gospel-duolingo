@@ -38,6 +38,11 @@ const CORPOS: Record<string, Corpo> = {
   pedro: { lados: [60, 512], base: 752, ombro: 575, manga: "#2E79AF", pele: "#C28447", boca: [285, 446] },
   samuel: { lados: [55, 515], base: 750, ombro: 560, manga: "#278D8F", naMao: 3 },
   sansao: { lados: [33, 495], base: 752, ombro: 565, manga: PELE },
+  joao: { lados: [55, 515], base: 862, ombro: 660, manga: "#3F5FA8" },
+  andre: { lados: [60, 512], base: 752, ombro: 575, manga: "#1F8A70", pele: "#EDB47C", boca: [285, 446] },
+  mateus: { lados: [38, 485], base: 752, ombro: 565, manga: "#8A2F52" },
+  tome: { lados: [75, 515], base: 752, ombro: 570, manga: "#C4682B", pele: "#D69A5F" },
+  profeta: { lados: [62, 522], base: 858, ombro: 655, manga: "#6B4A9E" },
 };
 
 export const temDesenho = (nome: string) => nome in CORPOS;

@@ -355,6 +355,27 @@ button:focus-visible { outline: 3px solid #7FA6FF; outline-offset: 2px; }
 .caminho { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 16px 150px; }
 .unidade { content-visibility: auto; }
 .unidade-aberta { content-visibility: visible; position: relative; z-index: 11; }
+.barra-tema { display: flex; align-items: center; gap: 10px; margin: 8px 16px 0; padding: 3px 14px 3px 4px; border: 2px solid var(--border); border-bottom-width: 4px; border-radius: 14px; background: #fff; color: var(--text-0); font-family: inherit; font-size: 16px; font-weight: 900; text-align: left; cursor: pointer; }
+.barra-tema:active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
+.barra-tema-rosto { width: 44px; height: 36px; border-radius: 10px; overflow: hidden; display: flex; justify-content: center; flex-shrink: 0; padding-top: 3px; }
+
+@media (max-width: 350px) { .barra-tema { font-size: 15px; gap: 7px; padding-right: 9px; } }
+@media (max-height: 520px) { .barra-tema { margin-top: 4px; padding-top: 0; padding-bottom: 0; } }
+
+/* Escolha de tema */
+.temas { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 12px; }
+.tema { position: relative; min-width: 0; border: none; border-radius: 20px; padding: 12px 12px 14px; color: #fff; font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; }
+.tema em { position: absolute; top: -10px; right: 10px; background: #FFC21A; color: #4A2E00; border-radius: 9px; padding: 2px 9px; font-size: 13px; font-weight: 900; font-style: normal; }
+.tema-rosto { width: 104px; align-self: center; flex-shrink: 0; }
+.tema-texto { flex: 1; min-width: 0; width: 100%; display: flex; flex-direction: column; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.tema-texto strong { font-size: 18px; font-weight: 900; line-height: 1.2; }
+.tema-texto i { display: block; height: 11px; border-radius: 9px; background: rgba(255,255,255,.3); margin-top: auto; }
+.tema-texto > span { padding: 3px 0 10px; }
+.tema-texto b { display: block; height: 100%; border-radius: 9px; background: #FFC21A; }
+.tema-texto small { font-size: 13px; font-weight: 900; margin-top: 5px; }
+.tema-largo { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 6px; padding: 10px 18px 14px 4px; }
+.tema-largo strong { font-size: 20px; }
+.tema-largo .tema-rosto { width: 112px; }
 .faixa { position: sticky; top: 0; z-index: 10; padding: 12px 0 5px; background: #fff; }
 .faixa > div { border-radius: 18px; padding: 12px 18px 14px; color: #fff; background: var(--c); box-shadow: 0 5px 0 var(--c2); }
 .faixa small { display: block; font-size: 14px; font-weight: 800; }

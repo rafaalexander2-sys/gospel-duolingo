@@ -125,6 +125,8 @@ export interface Capitulo {
   livros: string[];
   perguntas: Questao[];
   etapas?: Questao[][];   // 5 grupos de questões por dificuldade crescente
+  nomes?: string[];       // título de cada etapa
+  falas?: string[][];     // balões antes de cada etapa
 }
 
 export interface Trilha {

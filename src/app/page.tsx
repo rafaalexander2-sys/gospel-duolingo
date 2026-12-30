@@ -161,6 +161,9 @@ const PERSONAGEM_DO_CAPITULO: Record<string, string> = {
   HEROIS_205: "elias", HEROIS_206: "ester", HEROIS_207: "daniel", HEROIS_208: "jonas",
 };
 
+const personagemDo = (trilha: Trilha, cap: Capitulo): string | undefined =>
+  PERSONAGEM_DO_CAPITULO[`${trilha}_${cap.id}`] ?? (cap.id > 300 ? cap.perguntas[0].personagem : undefined);
+
 const sortear = <T,>(lista: T[]) => lista[Math.floor(Math.random() * lista.length)];
 const FRASES_ACERTO = ["Muito bem!", "Isso mesmo!", "Você sabe das coisas!", "Acertou!", "Mandou bem!"];
 const FRASES_ERRO = ["Quase!", "Não foi dessa vez", "Essa enganou muita gente"];
@@ -763,14 +766,16 @@ function TelaHome({ perfil, vidas, trilha, completos, progressoEtapas, recordes,
     <div style={{ position: "fixed", inset: 0, display: "flex", justifyContent: "center", background: DS.bg }}>
       <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", minHeight: 0 }}>
         <div className="status-bar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 16px" }}>
-          <button onClick={() => { sfxClick(); onTrilhas(); }} aria-label={`Trocar trilha. Atual: ${TRILHAS[trilha].titulo}`} style={{ height: 44, width: 52, display: "flex", justifyContent: "center", alignItems: "flex-end", overflow: "hidden", paddingTop: 4, border: `2px solid ${DS.border}`, borderBottomWidth: 4, borderRadius: 13, background: DS.blueTint, cursor: "pointer" }}>
-            <span style={{ alignSelf: "flex-start" }}><Personagem nome={TRILHAS[trilha].rosto} altura={48} /></span>
-          </button>
           {contador(<Ico nome={perfil.sequencia > 0 ? "chama" : "chamaApagada"} size={24} />, perfil.sequencia, perfil.sequencia > 0 ? "#B85000" : DS.t2, "Dias seguidos")}
           {contador(<Icone nome="talento" size={23} />, perfil.talentos, DS.goldDk, "Talentos")}
           {contador(<Icone nome="mana" size={23} />, perfil.xp, DS.blue, "Maná")}
           {contador(<Ico nome="vida" size={24} />, vidas, DS.error, "Vidas")}
         </div>
+        <button className="barra-tema" onClick={() => { sfxClick(); onTrilhas(); }}>
+          <span className="barra-tema-rosto" style={{ background: DS.blueTint }}><Personagem nome={TRILHAS[trilha].rosto} altura={48} /></span>
+          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{TRILHAS[trilha].titulo}</span>
+          <span style={{ color: DS.blue }}>Ver temas</span>
+        </button>
         <Caminho
           trilha={trilha} completos={completos} etapasFeitas={progressoEtapas} recordes={recordes}
           fim={
@@ -784,7 +789,7 @@ function TelaHome({ perfil, vidas, trilha, completos, progressoEtapas, recordes,
           }
           onEtapa={(c, i) => { sfxClick(); onEtapa(c, i); }}
           mascote={cap => {
-            const nome = PERSONAGEM_DO_CAPITULO[`${trilha}_${cap.id}`];
+            const nome = personagemDo(trilha, cap);
             return nome ? <PersonagemVivo nome={nome} gesto="acena" />
               : <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={176} humor="calmo" />;
           }}
@@ -1469,31 +1474,37 @@ function TelaResultado({
 }
 
 // ── Tela TRILHAS ──────────────────────────────────────────────────
-const COR_DA_TRILHA: Record<Trilha, [string, string]> = {
-  VT: ["#2A63F0", "#1F4FCC"], NT: ["#0B7A74", "#075551"], JESUS: ["#7A4CDB", "#5A33AD"], HEROIS: ["#B8530A", "#853B05"],
-};
 function TelaTrilhas({ atual, completos, onEscolher, onVoltar }: { atual: Trilha; completos: Set<string>; onEscolher: (t: Trilha) => void; onVoltar: () => void }) {
+  const grupo = (g: "base" | "tema") => (Object.keys(TRILHAS) as Trilha[]).filter(t => TRILHAS[t].grupo === g);
+  const cartao = (t: Trilha) => {
+    const { titulo, sub: resumo, rosto, capitulos, cores: [cor, sombra], selo, grupo: g } = TRILHAS[t];
+    const feitos = capitulos.filter(c => completos.has(`${t}_${c.id}`)).length;
+    return (
+      <button key={t} className={`tema afunda${g === "base" ? " tema-largo" : ""}`} aria-current={t === atual || undefined} onClick={() => { sfxClick(); onEscolher(t); }} style={{ background: cor, boxShadow: `0 6px 0 ${sombra}` }}>
+        {(selo || t === atual) && <em>{t === atual ? "Você está aqui" : selo}</em>}
+        <span className="tema-rosto"><PersonagemVivo nome={rosto} /></span>
+        <span className="tema-texto">
+          <strong>{titulo}</strong>
+          <span>{resumo}</span>
+          <i aria-hidden><b style={{ width: `${100 * feitos / capitulos.length}%` }} /></i>
+          <small>{feitos} de {capitulos.length} capítulos</small>
+        </span>
+      </button>
+    );
+  };
+  const secao = (titulo: string, resumo: string, g: "base" | "tema") => (
+    <section style={{ padding: "18px 18px 6px" }}>
+      <h2 style={{ fontSize: 21, fontWeight: 900, color: DS.t0 }}>{titulo}</h2>
+      <p style={{ fontSize: 15, fontWeight: 700, color: DS.t1, lineHeight: 1.4, margin: "2px 0 14px" }}>{resumo}</p>
+      <div className="temas">{grupo(g).map(cartao)}</div>
+    </section>
+  );
   return (
     <div className="tela-scroll">
       <main style={{ width: "100%", maxWidth: 450, paddingBottom: 120 }}>
-        <Topo titulo="Escolha sua trilha" onVoltar={onVoltar} />
-        <div style={{ padding: "18px 18px 0" }}>
-          {(Object.keys(TRILHAS) as Trilha[]).map(t => {
-            const { titulo, sub: resumo, rosto, capitulos } = TRILHAS[t], [cor, sombra] = COR_DA_TRILHA[t];
-            const feitos = capitulos.filter(c => completos.has(`${t}_${c.id}`)).length;
-            return (
-              <button key={t} className="afunda" onClick={() => { sfxClick(); onEscolher(t); }} style={{ width: "100%", marginBottom: 20, padding: "10px 18px 14px 4px", border: "none", borderRadius: 20, cursor: "pointer", background: cor, boxShadow: `0 6px 0 ${sombra}`, color: "#fff", display: "flex", alignItems: "center", gap: 6, textAlign: "left" }}>
-                <PersonagemVivo nome={rosto} largura={112} />
-                <span style={{ flex: 1 }}>
-                  <span style={{ display: "block", fontSize: 20, fontWeight: 900, lineHeight: 1.2 }}>{titulo}</span>
-                  <span style={{ display: "block", fontSize: 14, fontWeight: 700, margin: "3px 0 10px", lineHeight: 1.35 }}>{t === atual ? "Você está aqui" : resumo}</span>
-                  <span style={{ display: "block", height: 12, borderRadius: 9, background: "rgba(255,255,255,.3)" }}><span style={{ display: "block", height: "100%", width: `${100 * feitos / capitulos.length}%`, borderRadius: 9, background: "#FFC21A" }} /></span>
-                  <span style={{ display: "block", fontSize: 13, fontWeight: 900, marginTop: 5 }}>{feitos} de {capitulos.length} capítulos</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <Topo titulo="O que você quer jogar?" onVoltar={onVoltar} />
+        {secao("Caminho principal", "A história da Bíblia em ordem. Se está começando, comece por aqui.", "base")}
+        {secao("Temas", "Escolha o assunto que quiser, na ordem que quiser. O que você fez no caminho principal continua guardado.", "tema")}
       </main>
     </div>
   );
@@ -2148,7 +2159,7 @@ function Jogo() {
     }
     if (perfilRef.current?.id !== perfil.id) return; // a sessão acabou no meio: a tela de login já abriu
     if (!ehConta || !salvou) {
-      const contagens: Record<Trilha, number> = { VT: 0, NT: 0, JESUS: 0, HEROIS: 0 };
+      const contagens = Object.fromEntries(Object.keys(TRILHAS).map(t => [t, 0])) as Record<Trilha, number>;
       completos.forEach(id => { contagens[id.split("_")[0] as Trilha]++; });
       const base = perfilRef.current;
       const local = { ...base, xp: base.xp + ganho.xp, talentos: base.talentos + ganho.talentos };
@@ -2341,7 +2352,7 @@ function Jogo() {
     <TelaHistoria
       titulo={capitulo.titulo}
       falas={historiaDaEtapa(trilha, capitulo.id, etapaAtual)}
-      personagem={<PersonagemVivo nome={PERSONAGEM_DO_CAPITULO[`${trilha}_${capitulo.id}`] ?? TRILHAS[trilha].rosto} gesto="fala" largura={260} />}
+      personagem={<PersonagemVivo nome={personagemDo(trilha, capitulo) ?? TRILHAS[trilha].rosto} gesto="fala" largura={260} />}
       onFim={() => { sfxClick(); setLendoHistoria(false); }}
       onFechar={() => setTela("home")}
     />
@@ -2361,7 +2372,7 @@ function Jogo() {
   else if (tela === "resultado") conteudo = (
     <TelaResultado
       capitulo={capitulo!}
-      narrador={PERSONAGEM_DO_CAPITULO[`${trilha}_${capitulo!.id}`]}
+      narrador={personagemDo(trilha, capitulo!)}
       perfil={perfil}
       nivelAntes={resultadoState.nivelAntes}
       capituloCompleto={resultadoState.capituloCompleto}

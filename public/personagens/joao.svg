@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="49 152 471 715" width="471" height="715">
+<defs><clipPath id="joao-body"><path d="M55,817 L55,368 A230,210 0 0 1 285,158 L285,158 A230,210 0 0 1 515,368 L515,817 A45,45 0 0 1 470,862 L100,862 A45,45 0 0 1 55,817 Z"/></clipPath></defs><g clip-path="url(#joao-body)"><path d="M0,0 H600 V900 H0 Z" fill="#F8C17D"/><rect x="0" y="572" width="600" height="328" rx="0" fill="#3F5FA8"/><path d="M0,250 L112,250 C92,300 96,360 104,420 L104,500 L0,500 Z M600,250 L458,250 C478,300 474,360 466,420 L466,500 L600,500 Z" fill="#E6E2DE"/></g>
+<path d="M62,470 C120,455 220,466 270,462 C285,460 293,456 300,448 C307,456 315,460 330,462 C380,466 470,455 508,470 L508,520 C500,560 470,590 430,600 C390,632 340,640 285,640 C230,640 180,632 140,600 C100,590 70,560 62,520 Z" fill="#F3F1EF"/>
+<g><ellipse cx="210" cy="391" rx="58" ry="58" fill="#FFFFFF"/><ellipse cx="359" cy="391" rx="58" ry="58" fill="#FFFFFF"/><circle cx="225" cy="391" r="40" fill="#0B0B0B"/><circle cx="344" cy="391" r="40" fill="#0B0B0B"/></g>
+<path d="M256,512 Q287,540 318,512 Q287,522 256,512 Z" fill="#D2CCC7"/>
+<path d="M285,668 C250,645 205,642 168,652 L168,796 C205,786 250,790 285,812 C320,790 365,786 402,796 L402,652 C365,642 320,645 285,668 Z" fill="#FFF3D1"/><path d="M285,668 L285,812" fill="none" stroke="#C79A3B" stroke-width="9"/><path d="M192,690 L258,702 M192,724 L258,736 M192,758 L258,770 M378,690 L312,702 M378,724 L312,736 M378,758 L312,770" fill="none" stroke="#D9B766" stroke-width="9" stroke-linecap="round"/>
+</svg>

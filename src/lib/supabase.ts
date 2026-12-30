@@ -1,3 +1,4 @@
+import type { TrilhaId } from "@/data";
 import { createClient, isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -111,7 +112,7 @@ export interface ArmaduraPecas {
 export interface Progresso {
   id: string;
   user_id: string;
-  trilha: "VT" | "NT" | "JESUS" | "HEROIS";
+  trilha: TrilhaId;
   capitulo_id: string;
   completo: boolean;
   pontuacao: number;

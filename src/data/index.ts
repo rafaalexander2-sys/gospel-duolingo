@@ -3,9 +3,16 @@ import { velhoTestamento } from "./velho-testamento";
 import { novoTestamento } from "./novo-testamento";
 import { jornadaJesus } from "./jornada-jesus";
 import { heroisDaFe } from "./herois-da-fe";
+import { osDoze } from "./temas/doze";
+import { vidaDeDavi } from "./temas/davi";
+import { livroDeJonas } from "./temas/jonas";
+import { livrosA } from "./temas/livros-a";
+import { livrosB } from "./temas/livros-b";
+import { apocalipseA } from "./temas/apocalipse-a";
+import { apocalipseB } from "./temas/apocalipse-b";
 import { HISTORIAS } from "./historias";
 
-export type TrilhaId = "VT" | "NT" | "JESUS" | "HEROIS";
+export type TrilhaId = "VT" | "NT" | "JESUS" | "HEROIS" | "DOZE" | "DAVI" | "JONAS" | "LIVROS" | "APOC";
 export type CapituloPronto = Capitulo & { etapas: Questao[][] };
 
 // Versículo curto de completar vira versículo de montar, para variar o exercício
@@ -51,7 +58,7 @@ const ROTEIRO: Record<number, number[][]> = {
 function preparar(cap: Capitulo): CapituloPronto {
   const todas = cap.etapas?.flat() ?? cap.perguntas;
   const etapas = ROTEIRO[cap.id]?.map(ordem => ordem.map(i => todas[i])) ?? cap.etapas ?? [todas];
-  return { ...cap, etapas: etapas.map((qs, i) => qs.map(q => variar(q, i))) };
+  return { ...cap, etapas: etapas.map((qs, i) => cap.id > 300 ? qs : qs.map(q => variar(q, i))) }; // os temas já escolhem o que é de montar
 }
 
 const NOMES_DAS_ETAPAS: Record<number, string[]> = {
@@ -60,20 +67,29 @@ const NOMES_DAS_ETAPAS: Record<number, string[]> = {
 };
 
 export function dadosDaEtapa(cap: CapituloPronto, i: number) {
-  const nomes = NOMES_DAS_ETAPAS[cap.id] ?? (cap.id > 200 ? ["O começo", "A prova", "O desfecho"] : ["Conhecer", "Entender", "Ir mais fundo"]);
+  const nomes = cap.nomes ?? NOMES_DAS_ETAPAS[cap.id] ?? (cap.id > 200 ? ["O começo", "A prova", "O desfecho"] : ["Conhecer", "Entender", "Ir mais fundo"]);
   const nivel = cap.etapas.length === 1 ? 0 : i / (cap.etapas.length - 1);
   return { nome: nomes[i] ?? "Desafio", dificuldade: nivel < 0.4 ? "Fácil" : nivel < 0.8 ? "Médio" : "Difícil" };
 }
 
-export const TRILHAS: Record<TrilhaId, { titulo: string; sub: string; rosto: string; capitulos: CapituloPronto[] }> = {
-  VT: { titulo: "Velho Testamento", sub: "De Gênesis a Malaquias", rosto: "moises", capitulos: velhoTestamento.map(preparar) },
-  NT: { titulo: "Novo Testamento", sub: "De Mateus ao Apocalipse", rosto: "pedro", capitulos: novoTestamento.map(preparar) },
-  JESUS: { titulo: "Jornada de Jesus", sub: "Do nascimento à ressurreição", rosto: "jesus", capitulos: jornadaJesus.map(preparar) },
-  HEROIS: { titulo: "Heróis da Fé", sub: "Gente comum, coragem de verdade", rosto: "davi", capitulos: heroisDaFe.map(preparar) },
+// base: segue a Bíblia em ordem, e cada capítulo abre o próximo. tema: assunto avulso, com todos os capítulos abertos.
+export interface TrilhaPronta { titulo: string; sub: string; rosto: string; grupo: "base" | "tema"; cores: [string, string]; selo?: string; capitulos: CapituloPronto[] }
+
+// Trilha ou capítulo novo precisa entrar também na validação de concluir_etapa, no banco.
+export const TRILHAS: Record<TrilhaId, TrilhaPronta> = {
+  VT: { titulo: "Velho Testamento", sub: "De Gênesis a Malaquias", rosto: "moises", grupo: "base", cores: ["#2A63F0", "#1F4FCC"], capitulos: velhoTestamento.map(preparar) },
+  NT: { titulo: "Novo Testamento", sub: "De Mateus ao Apocalipse", rosto: "pedro", grupo: "base", cores: ["#0B7A74", "#075551"], capitulos: novoTestamento.map(preparar) },
+  JESUS: { titulo: "Jornada de Jesus", sub: "Do nascimento à ressurreição", rosto: "jesus", grupo: "base", cores: ["#7A4CDB", "#5A33AD"], capitulos: jornadaJesus.map(preparar) },
+  HEROIS: { titulo: "Heróis da Fé", sub: "Gente comum, coragem de verdade", rosto: "ester", grupo: "tema", cores: ["#B8530A", "#853B05"], capitulos: heroisDaFe.map(preparar) },
+  DOZE: { titulo: "Os Doze", sub: "Quem andou com Jesus", rosto: "andre", grupo: "tema", cores: ["#0B7A74", "#075551"], capitulos: osDoze.map(preparar) },
+  DAVI: { titulo: "Davi", sub: "Pastor, fugitivo e rei", rosto: "davi", grupo: "tema", cores: ["#2F7A2B", "#1F551C"], capitulos: vidaDeDavi.map(preparar) },
+  JONAS: { titulo: "Jonas", sub: "Quem foge de Deus?", rosto: "jonas", grupo: "tema", cores: ["#157196", "#0D4F6B"], capitulos: livroDeJonas.map(preparar) },
+  LIVROS: { titulo: "Livros pouco lidos", sub: "De Levítico a Judas", rosto: "profeta", grupo: "tema", cores: ["#7A4CDB", "#5A33AD"], capitulos: [...livrosA, ...livrosB].map(preparar) },
+  APOC: { titulo: "Apocalipse", sub: "Do capítulo 1 ao 22, com calma e profundidade", rosto: "joao", grupo: "tema", cores: ["#2B3A67", "#1A2547"], selo: "Estudo profundo", capitulos: [...apocalipseA, ...apocalipseB].map(preparar) },
 };
 
 export const historiaDaEtapa = (trilha: TrilhaId, capitulo: number, etapa: number): string[] =>
-  HISTORIAS[`${trilha}_${capitulo}`]?.[etapa] ?? [];
+  (HISTORIAS[`${trilha}_${capitulo}`] ?? TRILHAS[trilha].capitulos.find(c => c.id === capitulo)?.falas)?.[etapa] ?? [];
 
 // ── Preparo da questão na hora de jogar ───────────────────────────
 

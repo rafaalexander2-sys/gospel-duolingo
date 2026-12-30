@@ -148,9 +148,20 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
+### [2026-12-30] Temas para escolher
+
+- `TRILHAS` tem dois grupos: `base` (VT, NT, JESUS, em ordem) e `tema` (HEROIS, DOZE, DAVI, JONAS, LIVROS, APOC, com todos os capítulos abertos). Quem começa cai direto no Velho Testamento, sem pergunta. A barra `.barra-tema` no início leva para a tela `trilhas`
+- Conteúdo em `src/data/temas/`, 28 capítulos e 420 perguntas, escrito com `src/data/atalhos.ts`. Capítulo de tema traz `nomes` e `falas` nele mesmo e id acima de 300. O personagem do capítulo é o da primeira pergunta
+- Nos temas a lacuna continua lacuna; quem escreve decide o que é de montar e põe em `aceitas` as outras ordens válidas
+- Conferido com o texto da Almeida. Apocalipse cobra só o que está escrito e as ligações com o Antigo Testamento, sem tomar lado sobre milênio, besta ou arrebatamento
+- Personagens novos: `joao`, `andre`, `mateus`, `tome` e `profeta`
+- SQL: `07-temas.sql`. **Ainda não executado no Supabase. Executar antes de publicar**, senão o banco recusa as lições dos temas
+
+---
+
 ## Ideias de novas trilhas
 
-- **Discípulos**
+- **Noé** (hoje é só o capítulo do Dilúvio no Velho Testamento)
 
 ## Pendências / próximos passos conhecidos
 

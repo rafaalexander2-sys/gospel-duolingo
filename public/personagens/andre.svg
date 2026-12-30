@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="52 62 467 695" width="467" height="695">
+<defs><clipPath id="andre-body"><path d="M60,707 L60,300 A40,40 0 0 1 100,260 L472,260 A40,40 0 0 1 512,300 L512,707 A45,45 0 0 1 467,752 L105,752 A45,45 0 0 1 60,707 Z"/></clipPath></defs><g clip-path="url(#andre-body)"><path d="M0,0 H640 V800 H0 Z" fill="#1F8A70"/><rect x="0" y="320" width="640" height="100" rx="0" fill="#E0A56B"/></g>
+<g><circle cx="118" cy="262" r="58" fill="#8A4B1C"/><circle cx="150" cy="178" r="62" fill="#8A4B1C"/><circle cx="238" cy="128" r="56" fill="#8A4B1C"/><circle cx="330" cy="124" r="56" fill="#8A4B1C"/><circle cx="410" cy="158" r="58" fill="#8A4B1C"/><circle cx="458" cy="232" r="54" fill="#8A4B1C"/><circle cx="470" cy="292" r="44" fill="#8A4B1C"/><circle cx="98" cy="300" r="40" fill="#8A4B1C"/><rect x="95" y="165" width="375" height="170" rx="45" fill="#8A4B1C"/></g>
+<path d="M100,420 L100,330 C100,280 200,240 285,240 C370,240 470,280 470,330 L470,420 Z" fill="#EDB47C"/>
+<path d="M100,385 C140,405 200,412 240,402 C262,396 275,389 285,384 C295,389 308,396 330,402 C370,412 430,405 470,385 C470,482 392,546 285,546 C178,546 100,482 100,385 Z" fill="#9A5823"/>
+<g><ellipse cx="213" cy="346" rx="56" ry="58" fill="#FFFFFF"/><ellipse cx="356" cy="346" rx="56" ry="58" fill="#FFFFFF"/><circle cx="229" cy="346" r="40" fill="#0B0B0B"/><circle cx="340" cy="346" r="40" fill="#0B0B0B"/></g>
+<path d="M190,655 C235,600 335,600 385,655 L440,612 L440,700 L385,657 C335,712 235,712 190,655 Z" fill="#FF9F43"/><circle cx="238" cy="646" r="11" fill="#0B0B0B"/><path d="M290,628 Q312,655 290,684" fill="none" stroke="#D97B1E" stroke-width="9" stroke-linecap="round"/>
+</svg>
