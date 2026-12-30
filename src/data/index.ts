@@ -4,6 +4,7 @@ import { novoTestamento } from "./novo-testamento";
 import { jornadaJesus } from "./jornada-jesus";
 import { heroisDaFe } from "./herois-da-fe";
 import { osDoze } from "./temas/doze";
+import { vidaDeNoe } from "./temas/noe";
 import { vidaDeDavi } from "./temas/davi";
 import { livroDeJonas } from "./temas/jonas";
 import { livrosA } from "./temas/livros-a";
@@ -12,7 +13,7 @@ import { apocalipseA } from "./temas/apocalipse-a";
 import { apocalipseB } from "./temas/apocalipse-b";
 import { HISTORIAS } from "./historias";
 
-export type TrilhaId = "VT" | "NT" | "JESUS" | "HEROIS" | "DOZE" | "DAVI" | "JONAS" | "LIVROS" | "APOC";
+export type TrilhaId = "VT" | "NT" | "JESUS" | "HEROIS" | "DOZE" | "NOE" | "DAVI" | "JONAS" | "LIVROS" | "APOC";
 export type CapituloPronto = Capitulo & { etapas: Questao[][] };
 
 // Versículo curto de completar vira versículo de montar, para variar o exercício
@@ -82,6 +83,7 @@ export const TRILHAS: Record<TrilhaId, TrilhaPronta> = {
   JESUS: { titulo: "Jornada de Jesus", sub: "Do nascimento à ressurreição", rosto: "jesus", grupo: "base", cores: ["#7A4CDB", "#5A33AD"], capitulos: jornadaJesus.map(preparar) },
   HEROIS: { titulo: "Heróis da Fé", sub: "Gente comum, coragem de verdade", rosto: "ester", grupo: "tema", cores: ["#B8530A", "#853B05"], capitulos: heroisDaFe.map(preparar) },
   DOZE: { titulo: "Os Doze", sub: "Quem andou com Jesus", rosto: "andre", grupo: "tema", cores: ["#0B7A74", "#075551"], capitulos: osDoze.map(preparar) },
+  NOE: { titulo: "Noé", sub: "A arca e a promessa", rosto: "noe", grupo: "tema", cores: ["#8A5312", "#61390A"], capitulos: vidaDeNoe.map(preparar) },
   DAVI: { titulo: "Davi", sub: "Pastor, fugitivo e rei", rosto: "davi", grupo: "tema", cores: ["#2F7A2B", "#1F551C"], capitulos: vidaDeDavi.map(preparar) },
   JONAS: { titulo: "Jonas", sub: "Quem foge de Deus?", rosto: "jonas", grupo: "tema", cores: ["#157196", "#0D4F6B"], capitulos: livroDeJonas.map(preparar) },
   LIVROS: { titulo: "Livros pouco lidos", sub: "De Levítico a Judas", rosto: "profeta", grupo: "tema", cores: ["#7A4CDB", "#5A33AD"], capitulos: [...livrosA, ...livrosB].map(preparar) },

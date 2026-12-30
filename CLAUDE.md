@@ -159,9 +159,12 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
-## Ideias de novas trilhas
+### [2026-12-30] Tema Noé
 
-- **Noé** (hoje é só o capítulo do Dilúvio no Velho Testamento)
+- Trilha `NOE` (801 e 802) em `src/data/temas/noe.ts`, 30 perguntas que não repetem o capítulo O Dilúvio
+- Na tela de escolha, quando a quantidade de temas é ímpar, o último cartão ocupa a linha toda
+- SQL: `08-tema-noe.sql`. **Ainda não executado no Supabase. Executar antes de publicar**
+
 
 ## Pendências / próximos passos conhecidos
 

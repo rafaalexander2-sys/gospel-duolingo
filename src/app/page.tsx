@@ -1476,11 +1476,12 @@ function TelaResultado({
 // ── Tela TRILHAS ──────────────────────────────────────────────────
 function TelaTrilhas({ atual, completos, onEscolher, onVoltar }: { atual: Trilha; completos: Set<string>; onEscolher: (t: Trilha) => void; onVoltar: () => void }) {
   const grupo = (g: "base" | "tema") => (Object.keys(TRILHAS) as Trilha[]).filter(t => TRILHAS[t].grupo === g);
-  const cartao = (t: Trilha) => {
+  // Em número ímpar, o último cartão ocupa a linha toda
+  const cartao = (t: Trilha, i: number, todas: Trilha[]) => {
     const { titulo, sub: resumo, rosto, capitulos, cores: [cor, sombra], selo, grupo: g } = TRILHAS[t];
     const feitos = capitulos.filter(c => completos.has(`${t}_${c.id}`)).length;
     return (
-      <button key={t} className={`tema afunda${g === "base" ? " tema-largo" : ""}`} aria-current={t === atual || undefined} onClick={() => { sfxClick(); onEscolher(t); }} style={{ background: cor, boxShadow: `0 6px 0 ${sombra}` }}>
+      <button key={t} className={`tema afunda${g === "base" || i === todas.length - 1 && i % 2 === 0 ? " tema-largo" : ""}`} aria-current={t === atual || undefined} onClick={() => { sfxClick(); onEscolher(t); }} style={{ background: cor, boxShadow: `0 6px 0 ${sombra}` }}>
         {(selo || t === atual) && <em>{t === atual ? "Você está aqui" : selo}</em>}
         <span className="tema-rosto"><PersonagemVivo nome={rosto} /></span>
         <span className="tema-texto">
