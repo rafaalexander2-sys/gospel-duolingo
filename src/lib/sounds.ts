@@ -60,6 +60,12 @@ export function sfxUnlock() {
   );
 }
 
+// Estrelas do resultado: cada uma mais aguda
+export function sfxEstrela(i: number) {
+  tone(880 * 2 ** (i * 3 / 12), 0.22, 0.2, "triangle");
+  tone(1760 * 2 ** (i * 3 / 12), 0.3, 0.08, "sine", 0.03);
+}
+
 export function sfxClick() {
   tone(1047, 0.04, 0.07, "sine");
 }

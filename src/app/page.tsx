@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Questao, Capitulo } from "@/types";
 import { TRILHAS, historiaDaEtapa, prepararQuestao, semPontuacao, type TrilhaId, type CapituloPronto } from "@/data";
-import { Confete, Contador, CombinarPares, TelaHistoria } from "@/components/Efeitos";
+import { Confete, Contador, CombinarPares, TelaHistoria, Estouro, Estrelas, Chama } from "@/components/Efeitos";
 import { supabase, supabaseConfigured, Perfil } from "@/lib/supabase";
 import {
   VIDAS_MAX, XP_REPETICAO, PECAS_ARMADURA, ganhoDoQuiz,
@@ -19,7 +19,7 @@ import {
   type Avatar,
 } from "@/lib/avatar";
 import {
-  sfxAcerto, sfxErro, sfxCapituloCompleto, sfxUnlock,
+  sfxAcerto, sfxErro, sfxCapituloCompleto, sfxUnlock, sfxEstrela,
   sfxClick, sfxRevisao, sfxVidaPerdida, startBgm, stopBgm,
   toggleBgm, isBgmAtivo,
 } from "@/lib/sounds";
@@ -854,7 +854,7 @@ function TelaHome({
           </div>
 
           {proximoCapitulo && (
-            <button onClick={() => { sfxClick(); onEscolher(ultimaTrilha); }} className="btn-primary" style={{ width: "100%", padding: "14px 18px", marginBottom: "16px", display: "flex", alignItems: "center", gap: "12px", textAlign: "left" }}>
+            <button onClick={() => { sfxClick(); onEscolher(ultimaTrilha); }} className="btn-primary brilha" style={{ width: "100%", padding: "14px 18px", marginBottom: "18px", display: "flex", alignItems: "center", gap: "12px", textAlign: "left" }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: "17px", fontWeight: 800 }}>Continuar</span>
                 <span style={{ display: "block", fontSize: "13px", fontWeight: 600 }}>{TRILHAS[ultimaTrilha].titulo}: {proximoCapitulo.titulo}</span>
@@ -1077,6 +1077,7 @@ function TelaMapa({
 
           {/* Nodes */}
           <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
+            {capitulos.map((_, i) => <span key={`brilho${i}`} aria-hidden className="cintila" style={{ top: i * 118 + 14 + (i * 37) % 70, left: `${(i * 47 + 6) % 92}%`, animationDelay: `${(i * 0.7) % 3}s` }} />)}
             {capitulos.map((cap, idx) => {
               const chave = `${trilha}_${cap.id}`;
               const completo = progressoCompleto.has(chave);
@@ -1108,6 +1109,7 @@ function TelaMapa({
                         {feitas > 0 && <circle cx="46" cy="46" r="41" fill="none" stroke={DS.gold} strokeWidth="6" strokeLinecap="round" strokeDasharray={volta} strokeDashoffset={volta * (1 - feitas / cap.etapas.length)} />}
                       </svg>
                     )}
+                    {atual && <span aria-hidden className="anel-pulso" />}
                     {atual && tooltipIdx !== idx && (
                       <div className="anima-flutuar" style={{ position: "absolute", top: -50, left: "50%", marginLeft: -44, width: 88, textAlign: "center", background: DS.t0, color: DS.bg, borderRadius: 10, padding: "7px 0", fontSize: 13, fontWeight: 800, zIndex: 3 }}>
                         Começar
@@ -1485,7 +1487,7 @@ function TelaEtapas({
             const atual = i === progressoEtapas;
             const bloqueada = i > progressoEtapas;
             return (
-              <button key={i} disabled={bloqueada}
+              <button className="afunda" key={i} disabled={bloqueada}
                 onClick={() => { sfxClick(); !bloqueada && onEtapa(i); }}
                 style={{
                   padding: "14px 18px", borderRadius: "var(--r-lg)",
@@ -1493,7 +1495,7 @@ function TelaEtapas({
                   display: "flex", alignItems: "center", gap: "14px", textAlign: "left",
                   background: completa ? DS.blueTint : atual ? "linear-gradient(135deg, #3B7DEB, #2154BD)" : DS.card,
                   border: `2px solid ${completa ? DS.blue : atual ? DS.blue : DS.border}`,
-                  boxShadow: atual ? DS.shBlue : DS.shSm,
+                  boxShadow: `0 5px 0 ${atual ? "#173B8C" : completa ? "#1B4FA8" : "#132244"}`, marginBottom: 5,
                   opacity: bloqueada ? 0.45 : 1,
                   transition: "all 0.15s",
                   width: "100%",
@@ -1757,9 +1759,10 @@ function TelaQuiz({
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px" }}>
           <button onClick={() => setSaindo(true)} aria-label="Sair do quiz" style={{ background: "none", border: "none", color: DS.t2, fontSize: 20, cursor: "pointer", lineHeight: 1, padding: 4 }}>✕</button>
           <div className="barra-quiz" role="progressbar" aria-valuenow={Math.round(progressoPct)} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso da lição"><div style={{ width: `${Math.max(progressoPct, 4)}%` }} /></div>
-          <span key={vidasRestantes} className={vidasRestantes < vidas ? "anima-tremer" : undefined} aria-label={`${vidasRestantes} vidas`} style={{ display: "flex", alignItems: "center", gap: 5, color: DS.error, fontWeight: 800, fontSize: 16 }}>
+          <span key={vidasRestantes} className={vidasRestantes < vidas ? "anima-quebra" : undefined} aria-label={`${vidasRestantes} vidas`} style={{ position: "relative", display: "flex", alignItems: "center", gap: 5, color: DS.error, fontWeight: 800, fontSize: 16 }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             {vidasRestantes}
+            {vidasRestantes < vidas && <span aria-hidden className="sobe-some" style={{ position: "absolute", right: 0, top: 18, fontSize: 15 }}>-1</span>}
           </span>
         </div>
 
@@ -1767,7 +1770,7 @@ function TelaQuiz({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 26, marginBottom: 4 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: isReview ? DS.gold : DS.t2 }}>{isReview ? "Revisão" : capitulo.titulo}</span>
             {combo >= 2
-              ? <span key={combo} className="anima-surge" style={{ fontSize: 14, fontWeight: 800, color: DS.gold }}>{combo} seguidas!</span>
+              ? <span key={combo} className="anima-surge" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 800, color: "#FFB27A", background: "rgba(255,138,42,0.14)", border: "1.5px solid rgba(255,138,42,0.55)", borderRadius: 99, padding: "3px 11px" }}><Chama size={13} />{combo} seguidas{combo >= 4 ? ", em chamas!" : "!"}</span>
               : xpGanho > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: DS.blue }}>+{xpGanho} Maná</span>}
           </div>
           <h2 style={{ fontSize: 23, fontWeight: 800, color: DS.t0, marginBottom: 18, lineHeight: 1.25, letterSpacing: "-0.02em" }}>{getTitulo(q)}</h2>
@@ -1776,16 +1779,22 @@ function TelaQuiz({
         </div>
 
         {feedback ? (
-          <div className="anima-sobe" role="status" style={{ background: feedback.certa ? DS.successBg : DS.errorBg, padding: "18px 20px 22px", maxHeight: "56%", display: "flex", flexDirection: "column", flexShrink: 0 }}>
+          <div className="anima-sobe" role="status" style={{ background: feedback.certa ? DS.successBg : DS.errorBg, padding: "18px 20px 22px", maxHeight: "56%", display: "flex", flexDirection: "column", flexShrink: 0, position: "relative" }}>
+            {feedback.certa && <span style={{ position: "absolute", left: 35, top: 33 }}><Estouro /></span>}
             <div style={{ display: "flex", gap: 14, alignItems: "flex-end", minHeight: 0, marginBottom: 16 }}>
               <div style={{ flex: 1, minWidth: 0, maxHeight: "100%", overflowY: "auto", alignSelf: "stretch" }}>
-                <p style={{ fontSize: 20, fontWeight: 800, color: corFeedback, marginBottom: 6 }}>{feedback.frase}</p>
+                <p style={{ fontSize: 20, fontWeight: 800, color: corFeedback, marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
+                  <span aria-hidden className="anima-surge" style={{ width: 30, height: 30, borderRadius: "50%", background: corFeedback, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={feedback.certa ? DS.successBg : DS.errorBg} strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">{feedback.certa ? <path d="M4 13l5 5L20 6" /> : <path d="M6 6l12 12M18 6L6 18" />}</svg>
+                  </span>
+                  {feedback.frase}
+                </p>
                 {!feedback.certa && q.tipo !== "combinar_pares" && <p style={{ fontSize: 15, fontWeight: 700, color: DS.t0, lineHeight: 1.45, marginBottom: 6 }}>Resposta: {respostaEmTexto(q)}</p>}
                 <p style={{ fontSize: 14, color: DS.t1, lineHeight: 1.5 }}>{q.explicacao}</p>
               </div>
               {eu(104, feedback.certa ? "feliz" : "triste")}
             </div>
-            <button autoFocus onClick={() => { sfxClick(); proximo(); }} style={{ width: "100%", padding: 16, fontSize: 16, fontWeight: 800, border: "none", borderRadius: 14, cursor: "pointer", flexShrink: 0, color: feedback.certa ? "#04302B" : "#3A0710", background: corFeedback }}>
+            <button autoFocus className="afunda" onClick={() => { sfxClick(); proximo(); }} style={{ width: "100%", padding: 16, fontSize: 16, fontWeight: 800, border: "none", borderRadius: 14, cursor: "pointer", flexShrink: 0, boxShadow: "0 5px 0 rgba(0,0,0,0.32)", marginBottom: 5, color: feedback.certa ? "#04302B" : "#3A0710", background: corFeedback }}>
               Continuar
             </button>
           </div>
@@ -1830,6 +1839,13 @@ function TelaResultado({
   const [i, setI] = useState(0);
   const passo = passos[i];
   useEffect(() => { if (passo === "sequencia") gravarLocal("gq_chama", hojeBrasil()); }, [passo]);
+  const estrelas = perfeito ? 3 : pct >= 60 ? 2 : 1;
+  useEffect(() => {
+    if (passo === "nivel" || passo === "armadura") sfxUnlock();
+    if (passo !== "pontos") return;
+    const sons = Array.from({ length: estrelas }, (_, n) => setTimeout(() => sfxEstrela(n), 300 + n * 300));
+    return () => sons.forEach(clearTimeout);
+  }, [passo, estrelas]);
   const ultimo = i === passos.length - 1;
   const eu = (altura: number, humor: Humor) =>
     <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivel} altura={altura} humor={humor} />;
@@ -1847,7 +1863,11 @@ function TelaResultado({
       <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px" }}>
         <div key={passo} className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, textAlign: "center" }}>
           {passo === "pontos" && <>
-            {eu(230, pct >= 60 ? "feliz" : "calmo")}
+            <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
+              {pct >= 60 && <span aria-hidden className="raios" />}
+              <div style={{ position: "relative" }}>{eu(180, pct >= 60 ? "feliz" : "calmo")}</div>
+            </div>
+            <Estrelas ganhas={estrelas} />
             <h2 style={titulo}>{perfeito ? "Lição perfeita!" : pct >= 60 ? "Lição completa!" : "Você terminou!"}</h2>
             <p style={{ color: DS.t1, fontSize: 15, lineHeight: 1.5 }}>
               {!repetido
@@ -1866,7 +1886,10 @@ function TelaResultado({
             </p>
           </>}
           {passo === "nivel" && <>
-            {eu(250, "feliz")}
+            <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
+              <span aria-hidden className="raios" />
+              <div style={{ position: "relative" }}>{eu(240, "feliz")}</div>
+            </div>
             <h2 style={titulo}>Você chegou ao nível {nivel}!</h2>
             <p style={{ color: DS.gold, fontSize: 17, fontWeight: 700 }}>{tituloDoNivel(nivel)}</p>
           </>}

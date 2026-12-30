@@ -92,19 +92,18 @@ body {
 
 /* Botão primário */
 .btn-primary {
-  background: linear-gradient(180deg, #FFC849 0%, #F7B52C 100%);
+  background: linear-gradient(180deg, #FFDA7A 0%, #FFC849 42%, #F7B52C 100%);
   color: #2A1B00;
   border: none;
   border-radius: var(--r-md);
   font-family: var(--font-ui), 'Plus Jakarta Sans', system-ui, sans-serif;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 3px 0 #B97C0B;
-  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 5px 0 #B97C0B;
+  transition: transform 0.08s, box-shadow 0.08s;
   letter-spacing: -0.01em;
 }
-.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 0 #B97C0B; }
-.btn-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #B97C0B; }
+.btn-primary:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #B97C0B; }
 
 /* Botão teal */
 .btn-teal {
@@ -115,11 +114,10 @@ body {
   font-family: var(--font-ui), 'Plus Jakarta Sans', system-ui, sans-serif;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: var(--shadow-teal);
-  transition: transform 0.15s;
+  box-shadow: 0 5px 0 #0B7F74;
+  transition: transform 0.08s, box-shadow 0.08s;
 }
-.btn-teal:hover { transform: translateY(-1px); }
-.btn-teal:active { transform: scale(0.97); }
+.btn-teal:active { transform: translateY(4px); box-shadow: 0 1px 0 #0B7F74; }
 
 /* Botão outline */
 .btn-outline {
@@ -349,6 +347,45 @@ button:focus-visible { outline: 3px solid #8FC0FF; outline-offset: 2px; }
 .barra-quiz { flex: 1; height: 14px; border-radius: 99px; background: var(--border-lt); overflow: hidden; }
 .barra-quiz > div { height: 100%; border-radius: 99px; background: linear-gradient(180deg, #FFD56B, #F7B52C); transition: width .5s cubic-bezier(.34,1.3,.64,1); position: relative; overflow: hidden; }
 .barra-quiz > div::after { content: ""; position: absolute; top: 3px; left: 8px; right: 8px; height: 3px; border-radius: 9px; background: rgba(255,255,255,.45); }
+
+/* ── Volume e efeitos ────────────────────────────────────────────── */
+@keyframes estouro { to { transform: translate(var(--dx), var(--dy)) scale(0) rotate(200deg); opacity: 0; } }
+@keyframes sobe-some { 0% { opacity: 0; translate: 0 6px; scale: .6; } 20% { opacity: 1; scale: 1.2; } 100% { opacity: 0; translate: 0 34px; } }
+@keyframes girar { to { rotate: 360deg; } }
+@keyframes anel { from { scale: 1; opacity: .8; } to { scale: 1.55; opacity: 0; } }
+@keyframes cintila { 0%,100% { opacity: .08; scale: .5; } 50% { opacity: .9; scale: 1; } }
+@keyframes quebra { 0% { scale: 1; } 25% { scale: 1.5; rotate: -14deg; } 55% { scale: .75; rotate: 10deg; } 100% { scale: 1; } }
+@keyframes estrela { from { scale: 0; rotate: -120deg; opacity: 0; } 65% { scale: 1.35; rotate: 8deg; opacity: 1; } }
+@keyframes sombra { 0%,100% { scale: 1; } 50% { scale: .95; } }
+@keyframes sombra-pulo { 0%,100% { scale: 1; opacity: .42; } 45% { scale: .55; opacity: .16; } }
+@keyframes varre { 0%,65% { translate: -130% 0; } 100% { translate: 430% 0; } }
+@keyframes olhos-felizes { 0%,88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes chama { 0%,100% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.1, 1.22) rotate(4deg); } }
+
+.avatar-vivo .olho-feliz, .avatar-vivo .olho-triste { opacity: 0; }
+.avatar-feliz .olho-feliz { animation: olhos-felizes 1.7s ease-out both; }
+.avatar-triste .olho-triste { opacity: 1; }
+.palco { display: inline-flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+.palco::after { content: ""; width: 58%; height: 9px; margin-top: -3px; border-radius: 50%; background: #000; opacity: .42; animation: sombra 3.2s ease-in-out infinite; }
+.palco:has(.avatar-feliz)::after { animation: sombra-pulo .7s cubic-bezier(.3,.7,.4,1) 2, sombra 3.2s ease-in-out 1.4s infinite; }
+
+.anima-quebra > svg { animation: quebra .5s ease-out; }
+.anima-chama { transform-origin: 50% 90%; animation: chama .7s ease-in-out infinite; }
+.sobe-some { font-weight: 800; pointer-events: none; animation: sobe-some .9s ease-out both; }
+.afunda { transition: transform .08s, box-shadow .08s; }
+.afunda:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.3) !important; }
+.card-verbum { border-bottom-width: 4px; }
+
+/* Brilho que atravessa o botão */
+.brilha { position: relative; overflow: hidden; }
+.brilha::after, .barra-quiz > div::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); animation: varre 3.4s ease-in-out infinite; pointer-events: none; }
+
+/* Nó do mapa com reflexo, como uma bolha */
+.no-mapa::before { content: ""; position: absolute; top: 5px; left: 12px; width: 46px; height: 22px; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,0)); pointer-events: none; }
+.no-mapa > img, .no-mapa > svg { position: relative; }
+.anel-pulso { position: absolute; top: -11px; left: 50%; margin-left: -46px; width: 92px; height: 92px; border-radius: 50%; border: 3px solid #F7B52C; animation: anel 1.6s ease-out infinite; pointer-events: none; }
+.cintila { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #CFE3FF; box-shadow: 0 0 8px 2px rgba(150,195,255,.6); animation: cintila 3s ease-in-out infinite; pointer-events: none; }
+.raios { position: absolute; top: 50%; left: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; border-radius: 50%; background: repeating-conic-gradient(rgba(247,181,44,.2) 0 12deg, transparent 12deg 24deg); -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%); animation: girar 26s linear infinite; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
