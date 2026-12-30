@@ -1361,6 +1361,23 @@ function TelaTrilhas({ atual, completos, onEscolher, onVoltar }: { atual: Trilha
 }
 
 // ── Tela RANKING ──────────────────────────────────────────────────
+// O banco só mostra o ranking a quem tem conta, então o visitante recebe um convite para entrar
+function RankingVisitante({ onEntrar }: { onEntrar: () => void }) {
+  return (
+    <div className="tela-scroll">
+      <main style={{ width: "100%", maxWidth: 450, paddingBottom: 120 }}>
+        <Topo titulo="Ranking" />
+        <div style={{ padding: "28px 20px 0", textAlign: "center" }}>
+          <div className="quem-grande" style={{ display: "flex", justifyContent: "center" }}><PersonagemVivo nome="davi" gesto="acena" largura={190} /></div>
+          <h2 style={{ fontSize: 24, fontWeight: 900, color: DS.t0, margin: "18px 0 8px" }}>Entre para ver o ranking</h2>
+          <p style={{ fontSize: 16, fontWeight: 700, color: DS.t1, lineHeight: 1.45, marginBottom: 24 }}>O ranking é para quem tem conta. Entre ou crie a sua, é grátis, e dispute com os outros jogadores.</p>
+          <button onClick={onEntrar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 17 }}>Entrar ou criar conta</button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 function TelaRanking({ perfil }: { perfil: Perfil }) {
   const [jogadores, setJogadores] = useState<PerfilRanking[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -1390,7 +1407,7 @@ function TelaRanking({ perfil }: { perfil: Perfil }) {
           <div style={{ display: "flex", justifyContent: "center" }}><AvatarDoPerfil perfil={perfil} altura={120} /></div>
           <div style={{ fontSize: "16px", fontWeight: "700", color: DS.t0, marginTop: "8px" }}>{perfil.nome}</div>
           <div style={{ fontSize: "13px", color: DS.t2, marginTop: "4px" }}>
-            {!carregando && posicao > 0 ? `${posicao}º lugar` : carregando ? "Calculando posição..." : "Faça um quiz para entrar no ranking!"}
+            {!carregando && posicao > 0 ? `${posicao}º lugar` : carregando ? "Calculando posição..." : jogadores.length > 0 ? "Você ainda não está entre os 50 primeiros" : ""}
           </div>
           <div style={{ fontSize: "14px", fontWeight: 700, color: DS.blue, marginTop: "6px" }}>{perfil.xp.toLocaleString()} Maná</div>
         </div>
@@ -1401,7 +1418,7 @@ function TelaRanking({ perfil }: { perfil: Perfil }) {
           </div>
         ) : jogadores.length === 0 ? (
           <div style={{ textAlign: "center", padding: "32px 16px", color: DS.t2, fontSize: "13px", fontStyle: "italic" }}>
-            Nenhum jogador ainda. Seja o primeiro a concluir um capítulo!
+            Não consegui carregar o ranking. Confira sua internet e abra de novo.
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "20px" }}>
@@ -1969,7 +1986,7 @@ function Jogo() {
     />
   );
   else if (tela === "ranking") conteudo = (
-    <TelaRanking perfil={perfil} />
+    perfil.id === ID_DEMO ? <RankingVisitante onEntrar={() => setTela("login")} /> : <TelaRanking perfil={perfil} />
   );
   else if (tela === "admin" && ADMIN_EMAILS.includes(perfil.email)) conteudo = (
     <TelaAdmin onVoltar={() => setTela("perfil")} />
