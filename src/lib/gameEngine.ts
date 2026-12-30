@@ -1,6 +1,6 @@
 import type { Avatar } from "@/lib/avatar";
 import type { TrilhaId } from "@/data";
-import { supabase, Perfil, ArmaduraPecas } from "./supabase";
+import { supabase, sessaoAtual, Perfil, ArmaduraPecas } from "./supabase";
 
 export const VIDAS_MAX = 5;
 export const VIDAS_RECARGA_MINUTOS = 30;
@@ -32,14 +32,14 @@ export function calcularVidasAtuais(perfil: Perfil): number {
   if (perfil.vidas >= VIDAS_MAX) return VIDAS_MAX;
   const ultimo = new Date(perfil.vidas_ultima_recarga).getTime();
   const agora = Date.now();
-  const minutos = Math.floor((agora - ultimo) / 60000);
+  const minutos = Math.max(0, Math.floor((agora - ultimo) / 60000)); // relógio do aparelho pode estar atrasado
   const recarregadas = Math.floor(minutos / VIDAS_RECARGA_MINUTOS);
   return Math.min(VIDAS_MAX, perfil.vidas + recarregadas);
 }
 
 export function minutosProxVida(perfil: Perfil): number {
   const ultimo = new Date(perfil.vidas_ultima_recarga).getTime();
-  const minutos = Math.floor((Date.now() - ultimo) / 60000);
+  const minutos = Math.max(0, Math.floor((Date.now() - ultimo) / 60000));
   const resto = VIDAS_RECARGA_MINUTOS - (minutos % VIDAS_RECARGA_MINUTOS);
   return resto;
 }
@@ -162,11 +162,15 @@ export function verificarArmaduraDesbloqueios(
 // ── Persistência ───────────────────────────────────────────────────
 
 // Os pontos são calculados no banco (funções em supabase/).
-// Cada função devolve o perfil atualizado, ou null se não deu para salvar.
-async function chamarPerfil(funcao: string, args?: Record<string, unknown>): Promise<Perfil | null> {
+// "recusado" é o banco dizendo que o pedido não vale, então não adianta repetir.
+export interface Resposta { perfil: Perfil | null; falha: "rede" | "sessao" | "recusado" | null }
+
+async function chamarPerfil(funcao: string, args?: Record<string, unknown>): Promise<Resposta> {
   const { data, error } = await supabase.rpc(funcao, args);
-  if (error) { console.error(funcao, error.message); return null; }
-  return data as Perfil;
+  if (!error) return { perfil: data as Perfil, falha: null };
+  console.error(funcao, error.message);
+  if (/^(P0|22|23)/.test(error.code ?? "")) return { perfil: null, falha: "recusado" };
+  return { perfil: null, falha: (await sessaoAtual()).estado === "nenhuma" ? "sessao" : "rede" };
 }
 
 export const iniciarSessao = () => chamarPerfil("iniciar_sessao");
@@ -175,33 +179,50 @@ export const concluirMissao = (missaoId: string) => chamarPerfil("concluir_missa
 export const concluirEtapa = (trilha: TrilhaId, capitulo: number, etapa: number, acertos: number) =>
   chamarPerfil("concluir_etapa", { p_trilha: trilha, p_capitulo: capitulo, p_etapa: etapa, p_acertos: acertos });
 
+// As leituras abaixo lançam erro quando falham: mostrar o jogo zerado assustaria quem já tem progresso.
+
 // Melhor resultado de cada etapa: chave "VT_1_0" (trilha, capítulo, etapa)
 export async function carregarEtapas(userId: string): Promise<Record<string, number>> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("etapas_concluidas")
     .select("trilha, capitulo_id, etapa, acertos")
     .eq("user_id", userId);
-  return Object.fromEntries((data ?? []).map(e => [`${e.trilha}_${e.capitulo_id}_${e.etapa}`, e.acertos]));
+  if (error) throw error;
+  return Object.fromEntries(data.map(e => [`${e.trilha}_${e.capitulo_id}_${e.etapa}`, e.acertos]));
 }
 
-// Missão já concluída hoje em qualquer aparelho
-export async function carregarMissaoDoDia(userId: string): Promise<string | null> {
-  const { data } = await supabase
+// Recorde que está no banco agora. A pessoa pode ter jogado em outro aparelho.
+export async function carregarRecorde(userId: string, trilha: TrilhaId, capitulo: number, etapa: number): Promise<number | undefined> {
+  const { data, error } = await supabase
+    .from("etapas_concluidas")
+    .select("acertos")
+    .eq("user_id", userId).eq("trilha", trilha).eq("capitulo_id", String(capitulo)).eq("etapa", etapa)
+    .limit(1)
+    .retry(false); // a pessoa está esperando o resultado da lição
+  if (error) throw error;
+  return data[0]?.acertos;
+}
+
+// Missões concluídas em qualquer aparelho, da mais antiga para a mais nova
+export async function carregarMissoes(userId: string, insistir = true): Promise<{ missaoId: string; data: string }[]> {
+  const { data, error } = await supabase
     .from("missoes_diarias")
-    .select("missao_id")
+    .select("missao_id, data")
     .eq("user_id", userId)
-    .eq("data", hojeBrasil())
     .eq("completa", true)
-    .limit(1);
-  return data?.[0]?.missao_id ?? null;
+    .order("data")
+    .retry(insistir);
+  if (error) throw error;
+  return data.map(m => ({ missaoId: m.missao_id, data: m.data }));
 }
 
 export async function carregarProgresso(userId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("progresso")
     .select("trilha, capitulo_id, completo, pontuacao")
     .eq("user_id", userId);
-  return data ?? [];
+  if (error) throw error;
+  return data;
 }
 
 export async function salvarAvatar(userId: string, avatar: Avatar): Promise<boolean> {
@@ -214,6 +235,9 @@ export async function salvarAvatar(userId: string, avatar: Avatar): Promise<bool
 export type PerfilRanking = Pick<Perfil, "id" | "nome" | "xp" | "talentos" | "sequencia" | "personagem_tipo" | "personagem_cor" | "avatar">;
 
 export async function carregarRanking(limit = 50): Promise<PerfilRanking[]> {
+  // Função de supabase/06-ranking-chama.sql, que apaga a chama de quem parou. Sem ela, lê a tabela.
+  const pronto = await supabase.rpc("carregar_ranking", { p_limite: limit });
+  if (!pronto.error) return pronto.data as PerfilRanking[];
   const { data } = await supabase
     .from("perfis")
     .select("id, nome, xp, talentos, sequencia, personagem_tipo, personagem_cor, avatar")

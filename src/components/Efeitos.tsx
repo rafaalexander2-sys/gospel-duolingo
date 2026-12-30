@@ -119,7 +119,7 @@ export function CombinarPares({ pares, onFim, onToque }: {
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         {pares.map((_, linha) => ([[0, linha], [1, direita[linha]]] as [0 | 1, number][]).map(([lado, id]) => (
-          <button key={`${lado}${id}`} className="opcao" data-estado={estado(lado, id)} disabled={feitos.includes(id)}
+          <button key={`${lado}${id}`} className="opcao" data-estado={estado(lado, id)} aria-pressed={escolha?.lado === lado && escolha.id === id} disabled={feitos.includes(id)}
             onClick={() => tocar(lado, id)} style={{ justifyContent: "center", textAlign: "center", fontSize: 14, minHeight: 62, padding: "10px 8px" }}>
             {pares[id][lado]}
           </button>
@@ -147,7 +147,7 @@ export function TelaHistoria({ personagem, titulo, falas, onFim, onFechar }: {
             {falas.map((_, n) => <span key={n} style={{ flex: 1, height: 12, borderRadius: 9, background: n <= i ? "#FFC21A" : "#E3E8F0", transition: "background .3s" }} />)}
           </div>
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 16 }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", justifyContent: "safe center", alignItems: "center", gap: 16 }}>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text-0)", letterSpacing: "-0.02em", textAlign: "center" }}>{titulo}</h1>
           <div key={i} className="fala fala-cima" aria-live="polite" style={{ width: "100%", flex: "none", padding: "20px 22px" }}>
             <p style={{ fontSize: 19, lineHeight: 1.5, color: "var(--text-0)", textAlign: "center" }}>

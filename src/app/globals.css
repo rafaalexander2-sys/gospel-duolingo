@@ -6,19 +6,19 @@
   --blue-dk:    #2F6BFF;
   --blue-lt:    #A9C6FF;
   --blue-tint:  #E8F1FF;
-  --teal:       #12908A;
-  --teal-dk:    #0B6B66;
+  --teal:       #0B7A74;
+  --teal-dk:    #075551;
   --lavanda:    #7C4DE0;
   --lavanda-dk: #6439BD;
-  --success:    #1E8A50;
+  --success:    #146B3B;
   --warning:    #FFC21A;
-  --error:      #D92F44;
+  --error:      #B3202F;
   --bg:         #FFFFFF;
   --card:       #FFFFFF;
   --text-0:     #2B3A55;
   --text-1:     #4A5874;
-  --text-2:     #64718C;
-  --text-3:     #6F7C96;
+  --text-2:     #5A6680;
+  --text-3:     #64718C;
   --border:     #DEE4EE;
   --border-lt:  #E9EDF4;
 
@@ -71,6 +71,13 @@ body {
   background: var(--bg);
 }
 
+/* Em tela larga o conteúdo fica na mesma coluna das outras telas */
+.coluna > * { padding-left: max(20px, calc(50% - 205px)) !important; padding-right: max(20px, calc(50% - 205px)) !important; }
+
+/* Aviso de sair da lição */
+.aviso { position: fixed; inset: auto 0 0; width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; margin: 0 auto; border: none; border-radius: 24px 24px 0 0; padding: 22px 20px 26px; background: #fff; text-align: center; animation: sobe .28s cubic-bezier(.2,.9,.3,1) both; }
+.aviso::backdrop { background: rgba(34,49,78,.5); }
+
 /* Card padrão */
 .card-verbum {
   background: var(--card);
@@ -103,7 +110,7 @@ body {
 
 /* Botão teal */
 .btn-teal {
-  background: #12908A;
+  background: #0B7A74;
   color: #FFFFFF;
   border: none;
   border-radius: 16px;
@@ -111,9 +118,9 @@ body {
   font-weight: 900;
   cursor: pointer;
   transition: transform 0.07s, box-shadow 0.07s;
-  box-shadow: 0 5px 0 #0B6B66;
+  box-shadow: 0 5px 0 #075551;
 }
-.btn-teal:active { transform: translateY(4px); box-shadow: 0 1px 0 #0B6B66; }
+.btn-teal:active { transform: translateY(4px); box-shadow: 0 1px 0 #075551; }
 
 /* Botão outline */
 .btn-outline {
@@ -141,7 +148,7 @@ body {
   letter-spacing: 0.25px;
 }
 .badge-blue { color: #1F62D8; background: #E8F1FF; }
-.badge-success { color: #1E7A48; background: #DDF6E8; }
+.badge-success { color: #146B3B; background: #DDF6E8; }
 .badge-purple { color: #6439BD; background: #EFE8FF; }
 .badge-gray { color: #5A6782; background: #EDF1F7; }
 
@@ -374,6 +381,7 @@ button { font-family: inherit; }
 .ficha button { width: 100%; margin-top: 14px; padding: 13px; border: none; border-radius: 14px; background: #fff; color: var(--c2); font: inherit; font-weight: 900; font-size: 17px; cursor: pointer; box-shadow: 0 5px 0 #00000026; }
 .ficha button:active { transform: translateY(4px); box-shadow: none; }
 .no-off .ficha { color: var(--text-1); }
+.no-ouro .ficha { color: #4A2E00; }
 
 /* ── Cena da lição: personagem e balão ───────────────────────────── */
 .licao { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 18px 20px; display: flex; flex-direction: column; }
@@ -385,6 +393,18 @@ button { font-family: inherit; }
 .fala p + p { margin-top: 8px; padding-top: 8px; border-top: 2px solid var(--border-lt); }
 .fala-cima::before { left: calc(50% - 6px); top: auto; bottom: -8px; border-width: 0 2px 2px 0; }
 @media (max-height: 700px) { .quem-grande { zoom: .68; } .cena-quem { width: 106px; } .fala { font-size: 16px; padding: 10px 12px; } .opcao { padding: 10px 14px; } }
+
+/* Celular deitado */
+@media (max-height: 520px) {
+  .quem-grande { zoom: .45; }
+  .ficha { padding: 10px 16px 14px; scroll-margin-bottom: 84px; }
+  .ficha button { margin-top: 8px; padding: 9px; }
+  .editor > main { overflow-y: auto; }
+  .editor-avatar > svg, .editor-avatar > .palco { zoom: .45; }
+  .editor-avatar > img { zoom: .6; }
+  .editor-opcoes { flex: none !important; overflow: visible !important; }
+  .editor-rodape { position: sticky; bottom: 0; padding-top: 8px !important; padding-bottom: 12px !important; }
+}
 
 /* ── Personagens vivos ───────────────────────────────────────────── */
 .vivo { overflow: visible; }

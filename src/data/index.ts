@@ -1,4 +1,4 @@
-import type { Capitulo, Questao } from "@/types";
+import type { Capitulo, Questao, QuestaoMontarVersiculo } from "@/types";
 import { velhoTestamento } from "./velho-testamento";
 import { novoTestamento } from "./novo-testamento";
 import { jornadaJesus } from "./jornada-jesus";
@@ -14,7 +14,7 @@ function variar(q: Questao, etapa: number): Questao {
   const versiculo = q.versiculo.replace("___", q.opcoes[q.resposta]);
   if (versiculo.split(" ").length > 14) return q;
   const extras = q.opcoes.filter((o, i) => i !== q.resposta && !o.includes(" ")).slice(0, 2);
-  return { tipo: "montar_versiculo", personagem: q.personagem, versiculo, referencia: q.referencia, extras, explicacao: q.explicacao };
+  return { tipo: "montar_versiculo", personagem: q.personagem, versiculo, referencia: q.referencia, aceitas: q.aceitas, extras, explicacao: q.explicacao };
 }
 
 // Ordem das perguntas de cada capítulo: uma lista por etapa, do mais fácil ao mais difícil,
@@ -89,9 +89,20 @@ export function embaralhar<T>(lista: readonly T[]): T[] {
 export const semPontuacao = (texto: string) =>
   texto.split(/\s+/).map(p => p.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).filter(Boolean);
 
+const igualar = (texto: string) => semPontuacao(texto).join(" ").toLocaleLowerCase("pt-BR");
+
+export const montouCerto = (q: QuestaoMontarVersiculo, montado: string) =>
+  [q.versiculo, ...(q.aceitas ?? [])].some(v => igualar(v) === igualar(montado));
+
 // Troca a posição das alternativas a cada partida. Números ficam em ordem crescente.
 export function prepararQuestao(q: Questao): Questao {
   if (q.tipo === "montar_versiculo") return { ...q, pecas: embaralhar([...semPontuacao(q.versiculo), ...q.extras]) };
+  if (q.tipo === "ordenar_eventos") {
+    const certa = q.ordemCorreta;
+    let ordem = embaralhar(certa);
+    while (certa.length > 1 && ordem.every((v, i) => v === certa[i])) ordem = embaralhar(certa);
+    return { ...q, eventos: ordem.map(i => q.eventos[i]), ordemCorreta: certa.map(i => ordem.indexOf(i)) };
+  }
   if (!("opcoes" in q) || q.tipo === "qual_numero") return q;
   const ordem = embaralhar(q.opcoes.map((_, i) => i));
   return { ...q, opcoes: ordem.map(i => q.opcoes[i]), resposta: ordem.indexOf(q.resposta) };

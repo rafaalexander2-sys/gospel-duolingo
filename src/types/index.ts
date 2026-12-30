@@ -35,6 +35,7 @@ export interface QuestaoCompletarVersiculo extends QuestaoBase {
   tipo: "completar_versiculo";
   versiculo: string;       // texto com ___ no lugar da lacuna
   referencia: string;      // ex: "Gênesis 1:1"
+  aceitas?: string[];      // outras ordens de palavras válidas quando vira versículo de montar
   opcoes: string[];
   resposta: number;
 }
@@ -91,6 +92,7 @@ export interface QuestaoMontarVersiculo extends QuestaoBase {
   tipo: "montar_versiculo";
   versiculo: string;
   referencia: string;
+  aceitas?: string[]; // outras ordens de palavras que também valem
   extras: string[];   // palavras que não fazem parte
   pecas?: string[];   // palavras embaralhadas, preenchidas por prepararQuestao
 }

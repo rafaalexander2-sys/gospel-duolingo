@@ -8,14 +8,14 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 - **Navegação**: estado `tela` (useState) com renderização condicional — não usa rotas do Next.js
 - **Banco**: Supabase com RLS. Tabelas: `perfis`, `progresso`, `missoes_diarias`
-- **Estado local**: localStorage para etapas (`gq_etapas`) e missões (`gq_missoes`)
+- **Estado local**: chaves do localStorage sempre com o dono no fim (`gq_missoes_<id>`, `gq_chama_<id>`, `gq_pendentes_<id>`; visitante é `demo`). Etapas e recordes de conta vêm só do banco
 - **Tema**: claro, fundo branco e cores chapadas, fonte Nunito (versículos em Lora). Não usar o verde nem o mascote do Duolingo, que são marca. Tokens no objeto `DS` no topo de `page.tsx` e nas variáveis de `globals.css` (manter os dois iguais)
 - **Sons**: Web Audio API procedural em `src/lib/sounds.ts` (sem arquivos de áudio)
 - **Pontuação**: Maná — nome de exibição do XP (variável interna continua `xp`). Nível: curva em `manaDoNivel` / `nivelDe` (`src/lib/avatar.ts`), nunca calcular à parte. Talentos = moeda. Lógica em `src/lib/gameEngine.ts`
 
 ## Telas disponíveis (`type Tela`)
 
-`login`, `cadastro`, `criar_personagem`, `home` (o caminho das lições), `trilhas`, `jogo`, `resultado`, `sem_vidas`, `missoes`, `armadura`, `ranking`, `perfil`, `planos`, `admin`
+`login`, `cadastro`, `criar_personagem`, `home` (o caminho das lições), `trilhas`, `jogo`, `resultado`, `sem_vidas`, `nova_senha`, `missoes`, `armadura`, `ranking`, `perfil`, `planos`, `admin`
 
 ## Emails admin
 
@@ -133,6 +133,20 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
+### [2026-12-30] Correções da revisão geral
+
+- Salvamento: `src/lib/pendencias.ts`. Toda etapa e missão de conta entra primeiro na fila do aparelho e só sai quando o banco confirma. `sincronizar` (em `Jogo`) envia ao concluir, ao abrir, quando a internet volta e quando a pessoa volta para o app
+- `perfilRef` guarda o perfil mais novo para funções que esperam a rede. Trocar o perfil sempre por `trocarPerfil`
+- Abertura: `TelaAbrindo` mostra carregando e, em falha, `Tentar de novo`. Quem tem conta nunca cai como visitante por causa de internet ruim
+- Conta nova recebe o progresso e o avatar do visitante. `conferirDia` chama `iniciar_sessao` de novo quando o dia vira com o app aberto
+- Botão voltar do celular: `popstate` em `Jogo`, com uma entrada de histórico fora do início. Tela nova que não volta para o início entra em `TELA_ANTERIOR`
+- Conteúdo: `fato_fake` e `verdade_mito` têm de 40 a 55% de falsas, `qual_numero` espalha a certa pelas 4 posições e a certa não pode ser a mais longa por hábito. Manter isso em conteúdo novo. `aceitas` lista outras ordens de palavras válidas em versículos de montar
+- A fila só envia se quem está logado for o dono dela. `abrindoAgora` numera as aberturas: depois de cada espera, a mais velha desiste. Espera de rede na tela sempre com `comLimite`
+- `useIgnorarToqueDuplo` segura os primeiros 400 ms depois do fim da lição e entre os passos do resultado (robô de teste precisa esperar isso)
+- Diário anterior a esta versão (`gq_missoes`) só vai para a conta que já estava aberta no aparelho (`gq_missoes_dono`)
+
+---
+
 ## Ideias de novas trilhas
 
 - **Discípulos**
@@ -140,4 +154,6 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 ## Pendências / próximos passos conhecidos
 
 - Bônus das peças da armadura no jogo: não implementados
+- `supabase/06-ranking-chama.sql` ainda não foi executado. O app funciona sem ele, mas o ranking mostra a chama de quem parou
+- Para `Esqueci minha senha`, o endereço do site precisa estar em Authentication, URL Configuration, no Supabase
 - O texto das reflexões fica só no localStorage (a conclusão da missão do dia já vai para o Supabase)

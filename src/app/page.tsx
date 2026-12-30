@@ -1,14 +1,15 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { Questao, Capitulo } from "@/types";
-import { TRILHAS, historiaDaEtapa, prepararQuestao, semPontuacao, type TrilhaId, type CapituloPronto } from "@/data";
+import { TRILHAS, historiaDaEtapa, prepararQuestao, montouCerto, type TrilhaId, type CapituloPronto } from "@/data";
 import { Confete, Contador, CombinarPares, TelaHistoria, Estouro, Estrelas, Chama } from "@/components/Efeitos";
-import { supabase, supabaseConfigured, Perfil } from "@/lib/supabase";
+import { supabase, supabaseConfigured, type Sessao, sessaoAtual, comLimite, sairDaConta, saidaTerminada, mensagemDeErro, veioTrocarSenha, linkVencido, Perfil } from "@/lib/supabase";
+import { enviarPendentes, guardarPendentes, lerPendentes, type Pendente } from "@/lib/pendencias";
 import {
   VIDAS_MAX, XP_REPETICAO, PECAS_ARMADURA, ganhoDoQuiz,
   calcularVidasAtuais, minutosProxVida,
-  descontarVida, hojeBrasil, iniciarSessao, perderVida, concluirEtapa, concluirMissao,
-  carregarProgresso, carregarEtapas, carregarMissaoDoDia, salvarAvatar, verificarArmaduraDesbloqueios,
+  descontarVida, hojeBrasil, iniciarSessao, perderVida,
+  carregarProgresso, carregarEtapas, carregarRecorde, carregarMissoes, salvarAvatar, verificarArmaduraDesbloqueios,
   carregarRanking, carregarTodosPerfis, resetarPerfilAdmin,
   type PerfilRanking, type PerfilAdmin,
 } from "@/lib/gameEngine";
@@ -32,13 +33,13 @@ const DS = {
   blue: "#1F62D8", blueDk: "#2F6BFF", blueLt: "#A9C6FF", blueTint: "#E8F1FF",
   sky: "#1F62D8", lav: "#6439BD", lavDk: "#7C4DE0", lavTint: "#F2ECFF",
   gold: "#FFC21A", goldDk: "#9A6200", tinta: "#4A2E00",
-  success: "#1E8A50", successBg: "#DDF6E8", warn: "#FFC21A",
-  error: "#D92F44", errorBg: "#FFE9EB", errorBorda: "#FFA9B3", errorForte: "#D92F44",
-  t0: "#2B3A55", t1: "#4A5874", t2: "#64718C", t3: "#6F7C96",
+  success: "#146B3B", successBg: "#DDF6E8", warn: "#FFC21A",
+  error: "#B3202F", errorBg: "#FFE9EB", errorBorda: "#FFA9B3", errorForte: "#D92F44",
+  t0: "#2B3A55", t1: "#4A5874", t2: "#5A6680", t3: "#64718C",
   border: "#DEE4EE", borderLt: "#E9EDF4",
 };
 
-type Tela = "login" | "cadastro" | "criar_personagem" | "home" | "trilhas" | "perfil" | "jogo" | "resultado" | "armadura" | "ranking" | "missoes" | "admin" | "planos" | "sem_vidas";
+type Tela = "login" | "cadastro" | "criar_personagem" | "home" | "trilhas" | "nova_senha" | "perfil" | "jogo" | "resultado" | "armadura" | "ranking" | "missoes" | "admin" | "planos" | "sem_vidas";
 const ID_DEMO = "demo";
 
 function criarPerfilDemo(): Perfil {
@@ -53,18 +54,75 @@ function criarPerfilDemo(): Perfil {
   };
 }
 
-// Visitante e conta logada guardam o progresso local em chaves separadas
-const chaveLocal = (base: "gq_etapas" | "gq_missoes" | "gq_recordes", perfilId: string) => perfilId === ID_DEMO ? `${base}_demo` : base;
+// Visitante e cada conta guardam o que fica no aparelho em chaves separadas
+const chaveLocal = (base: "gq_missoes" | "gq_recordes" | "gq_chama", perfilId: string) => `${base}_${perfilId}`;
 
-// Etapas feitas por capítulo. Junta o que está na conta com o que ficou só no aparelho antes de existir no banco.
-function contarEtapas(recordes: Record<string, number>, local: Record<string, number>) {
-  const total = { ...local };
+// Etapas feitas por capítulo, a partir dos recordes de cada etapa
+function contarEtapas(recordes: Record<string, number>, antigo: Record<string, number> = {}) {
+  const total = { ...antigo };
   for (const chave of Object.keys(recordes)) {
     const corte = chave.lastIndexOf("_");
     const capitulo = chave.slice(0, corte);
     total[capitulo] = Math.max(total[capitulo] ?? 0, Number(chave.slice(corte + 1)) + 1);
   }
   return total;
+}
+
+const capitulosCompletos = (feitas: Record<string, number>) => (Object.keys(TRILHAS) as Trilha[]).flatMap(t =>
+  TRILHAS[t].capitulos.filter(c => (feitas[`${t}_${c.id}`] ?? 0) >= c.etapas.length).map(c => `${t}_${c.id}`));
+
+// Recordes do banco somados ao que ainda espera envio
+function juntarPendentes(recordes: Record<string, number>, pendentes: Pendente[]) {
+  const total = { ...recordes };
+  for (const p of pendentes) if (p.tipo === "etapa") {
+    const chave = `${p.trilha}_${p.capitulo}_${p.etapa}`;
+    total[chave] = Math.max(total[chave] ?? 0, p.acertos);
+  }
+  return total;
+}
+
+// O que o visitante jogou, na ordem do caminho
+function etapasDoVisitante(): Pendente[] {
+  const recordes = lerLocal<Record<string, number>>(chaveLocal("gq_recordes", ID_DEMO), {});
+  return (Object.keys(TRILHAS) as Trilha[]).flatMap(trilha => TRILHAS[trilha].capitulos.flatMap(c => c.etapas.flatMap((_, etapa) => {
+    const acertos = recordes[`${trilha}_${c.id}_${etapa}`];
+    return acertos === undefined ? [] : [{ tipo: "etapa" as const, trilha, capitulo: c.id, etapa, acertos: Math.min(acertos, c.etapas[etapa].length) }];
+  })));
+}
+
+// Até 26/12/2026 parte do avanço e o diário ficavam só no aparelho, sem dizer de quem eram.
+const DIA_DO_BANCO = "2026-12-26";
+
+// Etapas da Criação e do Dilúvio feitas antes disso. Passam uma vez só para a primeira conta daquela época que abrir.
+function avancoAntigo(p: Perfil): Record<string, number> {
+  const chave = `gq_avanco_${p.id}`, antigo = lerLocal<Record<string, number> | null>("gq_etapas", null);
+  if (antigo && p.criado_em.slice(0, 10) <= DIA_DO_BANCO) {
+    gravarLocal(chave, Object.fromEntries(["VT_1", "VT_2"].filter(c => antigo[c] > 0).map(c => [c, antigo[c]])));
+    apagarLocal("gq_etapas");
+  }
+  return lerLocal(chave, {});
+}
+
+// Diário do aparelho somado às missões que estão na conta
+function juntarMissoes({ id, criado_em }: Perfil, daConta: { missaoId: string; data: string }[]): MissaoConcluida[] {
+  const lista = lerLocal<MissaoConcluida[]>(chaveLocal("gq_missoes", id), []);
+  // O diário antigo não dizia de quem era e o texto é pessoal. Só vai para a conta que já estava aberta neste aparelho,
+  // e só o que ela confirma que fez.
+  const antigas = lerLocal<string>("gq_missoes_dono", "") === id ? lerLocal<MissaoConcluida[]>("gq_missoes", []) : [];
+  for (const m of daConta) {
+    const mesma = (x: MissaoConcluida) => x.missaoId === m.missaoId && x.data === m.data;
+    if (lista.some(mesma)) continue;
+    lista.push(antigas.find(mesma) ?? { ...m, reflexao: "", xpGanho: MISSOES.find(x => x.id === m.missaoId)?.xp ?? 0 });
+  }
+  // As de antes do banco só vêm se nada indicar que outra pessoa também usou este aparelho
+  const novas = antigas.filter(a => a.data >= DIA_DO_BANCO), velhas = antigas.filter(a => a.data < DIA_DO_BANCO);
+  const daMesmaPessoa = novas.length > 0 && novas.every(a => daConta.some(m => m.missaoId === a.missaoId && m.data === a.data))
+    && velhas.every(a => a.data >= criado_em.slice(0, 10));
+  if (daMesmaPessoa) lista.push(...velhas);
+  lista.sort((a, b) => a.data.localeCompare(b.data));
+  gravarLocal(chaveLocal("gq_missoes", id), lista);
+  if (antigas.length > 0) gravarLocal("gq_missoes", antigas.filter(a => !lista.includes(a)));
+  return lista;
 }
 
 function lerLocal<T>(chave: string, padrao: T): T {
@@ -76,6 +134,8 @@ function lerLocal<T>(chave: string, padrao: T): T {
 function gravarLocal(chave: string, valor: unknown) {
   try { localStorage.setItem(chave, JSON.stringify(valor)); } catch { /* ignore */ }
 }
+
+const apagarLocal = (...chaves: string[]) => { try { chaves.forEach(c => localStorage.removeItem(c)); } catch { /* ignore */ } };
 
 const ADMIN_EMAILS = ["rafaalexander2@gmail.com", "santosaline2802@gmail.com"];
 type Trilha = TrilhaId;
@@ -101,6 +161,7 @@ const PERSONAGEM_DO_CAPITULO: Record<string, string> = {
   HEROIS_205: "elias", HEROIS_206: "ester", HEROIS_207: "daniel", HEROIS_208: "jonas",
 };
 
+const sortear = <T,>(lista: T[]) => lista[Math.floor(Math.random() * lista.length)];
 const FRASES_ACERTO = ["Muito bem!", "Isso mesmo!", "Você sabe das coisas!", "Acertou!", "Mandou bem!"];
 const FRASES_ERRO = ["Quase!", "Não foi dessa vez", "Essa enganou muita gente"];
 const VERSICULOS_FINAIS = [
@@ -195,156 +256,187 @@ function getCorreta(q: Questao): number {
   }
 }
 
-// ── Tela LOGIN ────────────────────────────────────────────────────
-function TelaLogin({ onLogin, onCadastro, onVisitante }: { onLogin: () => Promise<boolean>; onCadastro: () => void; onVisitante: () => void }) {
+// ── Entrar, criar conta e senha nova ──────────────────────────────
+const LINK: React.CSSProperties = { width: "100%", padding: "14px 0 0", fontSize: 14, fontWeight: 700, background: "none", border: "none", color: DS.t2, cursor: "pointer" };
+
+function Campo({ rotulo, tipo, valor, onMudar, auto, dica }: { rotulo: string; tipo: string; valor: string; onMudar: (v: string) => void; auto: string; dica: string }) {
+  return (
+    <label style={{ display: "block", fontSize: 14, fontWeight: 700, color: DS.t1, marginBottom: 14 }}>
+      <span style={{ display: "block", marginBottom: 6 }}>{rotulo}</span>
+      <input type={tipo} value={valor} onChange={e => onMudar(e.target.value)} autoComplete={auto} placeholder={dica} className="input-verbum" />
+    </label>
+  );
+}
+
+function Recado({ texto, bom }: { texto: string; bom?: boolean }) {
+  return texto && (
+    <p role={bom ? "status" : "alert"} style={{ background: bom ? DS.successBg : DS.errorBg, borderRadius: 10, padding: "11px 13px", marginBottom: 14, color: bom ? DS.success : DS.error, fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}>{texto}</p>
+  );
+}
+
+function Formulario({ aoEnviar, children }: { aoEnviar: () => void; children: React.ReactNode }) {
+  return <form noValidate className="card-verbum" style={{ padding: "26px 22px" }} onSubmit={e => { e.preventDefault(); aoEnviar(); }}>{children}</form>;
+}
+
+const FOLHA: React.CSSProperties = { position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", padding: "20px", overflowY: "auto" };
+const ENTRAR_DEPOIS = "Sua conta está certa, mas não consegui carregar seu progresso. Confira a internet e tente de novo.";
+
+function TelaLogin({ recado, onLogin, onCadastro, onVisitante }: { recado: string; onLogin: () => Promise<boolean>; onCadastro: () => void; onVisitante: () => void }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState(recado);
+  const [enviado, setEnviado] = useState("");
+  const [esqueci, setEsqueci] = useState(false);
   const [carregando, setCarregando] = useState(false);
 
   async function entrar() {
-    if (!email || !senha) { setErro("Preencha email e senha."); return; }
-    setCarregando(true); setErro("");
-    const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
-    if (error) setErro("Email ou senha incorretos.");
-    else if (!(await onLogin())) setErro("Não consegui carregar seu perfil. Tente de novo em instantes.");
+    if (!email.trim() || !senha) { setErro("Preencha email e senha."); return; }
+    setCarregando(true); setErro(""); setEnviado("");
+    await saidaTerminada();
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha });
+    if (error) setErro(mensagemDeErro(error));
+    else if (!(await onLogin())) setErro(ENTRAR_DEPOIS);
+    setCarregando(false);
+  }
+
+  async function pedirSenha() {
+    if (!email.trim()) { setErro("Escreva o email da sua conta."); return; }
+    setCarregando(true); setErro(""); setEnviado("");
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+    if (error) setErro(mensagemDeErro(error));
+    else setEnviado(`Se existir uma conta com ${email.trim()}, o link para criar uma senha nova chega em alguns minutos. Olhe também o spam.`);
     setCarregando(false);
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", padding: "20px", overflowY: "auto" }}>
+    <div style={FOLHA}>
       <main style={{ width: "100%", maxWidth: "400px", margin: "auto 0" }}>
-        <div style={{ textAlign: "center", marginBottom: "32px" }}>
+        <div style={{ textAlign: "center", marginBottom: "28px" }}>
           <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 0, margin: "0 -10px 12px" }}>
             <PersonagemVivo nome="davi" largura={104} />
             <PersonagemVivo nome="jesus" largura={138} gesto="acena" />
             <PersonagemVivo nome="ester" largura={104} />
           </div>
-          <h1 style={{ fontSize: "36px", fontWeight: "900", color: DS.blueDk, marginTop: "0", letterSpacing: "-0.03em", lineHeight: 1 }}>
-            Discypulo
-          </h1>
+          <h1 style={{ fontSize: "36px", fontWeight: "900", color: DS.blueDk, letterSpacing: "-0.03em", lineHeight: 1 }}>Discypulo</h1>
           <p style={{ color: DS.t2, fontSize: "16px", fontWeight: 700, marginTop: "6px" }}>Uma jornada pela Palavra de Deus</p>
         </div>
 
-        <div className="card-verbum" style={{ padding: "28px 24px" }}>
-          <h2 style={{ fontSize: "17px", fontWeight: "700", color: DS.t0, marginBottom: "20px", textAlign: "center", letterSpacing: "-0.01em" }}>
-            Entrar
-          </h2>
-
-          {erro && (
-            <div style={{ background: DS.errorBg, border: `1px solid ${DS.errorBorda}`, borderRadius: "8px", padding: "10px 12px", marginBottom: "14px", color: DS.error, fontSize: "13px" }}>
-              {erro}
-            </div>
-          )}
-
-          <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>E-mail</label>
-          <input
-            type="email" value={email} onChange={e => setEmail(e.target.value)}
-            placeholder="seu@email.com"
-            className="input-verbum"
-            style={{ marginBottom: "14px" }}
-          />
-
-          <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>Senha</label>
-          <input
-            type="password" value={senha} onChange={e => setSenha(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && entrar()}
-            placeholder="••••••••"
-            className="input-verbum"
-            style={{ marginBottom: "20px" }}
-          />
-
-          <button
-            onClick={entrar} disabled={carregando}
-            className="btn-primary"
-            style={{ width: "100%", padding: "14px", fontSize: "15px", marginBottom: "12px" }}
-          >
-            {carregando ? "Entrando..." : "Entrar"}
+        <Formulario aoEnviar={esqueci ? pedirSenha : entrar}>
+          <h2 style={{ fontSize: 19, fontWeight: 900, color: DS.t0, marginBottom: 18, textAlign: "center" }}>{esqueci ? "Criar uma senha nova" : "Entrar"}</h2>
+          <Recado texto={erro} />
+          <Recado texto={enviado} bom />
+          <Campo rotulo="E-mail" tipo="email" valor={email} onMudar={setEmail} auto="email" dica="seu@email.com" />
+          {!esqueci && <Campo rotulo="Senha" tipo="password" valor={senha} onMudar={setSenha} auto="current-password" dica="••••••••" />}
+          <button type="submit" disabled={carregando} className="btn-primary" style={{ width: "100%", padding: 14, fontSize: 16, margin: "6px 0 14px" }}>
+            {esqueci ? (carregando ? "Enviando..." : "Receber link por email") : carregando ? "Entrando..." : "Entrar"}
           </button>
-
-          <button
-            onClick={onCadastro}
-            className="btn-outline"
-            style={{ width: "100%", padding: "13px", fontSize: "14px" }}
-          >
-            Criar conta grátis
-          </button>
-          <button
-            onClick={onVisitante}
-            style={{ width: "100%", padding: "12px 0 0", fontSize: "13px", background: "none", border: "none", color: DS.t2, cursor: "pointer" }}
-          >
-            Continuar como visitante
-          </button>
-        </div>
+          {!esqueci && <button type="button" onClick={onCadastro} className="btn-outline" style={{ width: "100%", padding: 13, fontSize: 15 }}>Criar conta grátis</button>}
+          <button type="button" onClick={() => { setEsqueci(!esqueci); setErro(""); setEnviado(""); }} style={{ ...LINK, color: DS.blue }}>{esqueci ? "Voltar para entrar" : "Esqueci minha senha"}</button>
+          {!esqueci && <button type="button" onClick={onVisitante} style={LINK}>Continuar como visitante</button>}
+        </Formulario>
       </main>
     </div>
   );
 }
 
-// ── Tela CADASTRO ─────────────────────────────────────────────────
 function TelaCadastro({ onCadastrado, onVoltar }: { onCadastrado: () => Promise<boolean>; onVoltar: () => void }) {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
+  const [confirmar, setConfirmar] = useState("");
   const [carregando, setCarregando] = useState(false);
 
   async function cadastrar() {
-    if (!nome || !email || !senha) { setErro("Preencha todos os campos."); return; }
-    if (senha.length < 6) { setErro("Senha deve ter ao menos 6 caracteres."); return; }
+    if (!nome.trim() || !email.trim() || !senha) { setErro("Preencha todos os campos."); return; }
+    if (senha.length < 6) { setErro("A senha precisa ter pelo menos 6 caracteres."); return; }
     setCarregando(true); setErro("");
-    const { error } = await supabase.auth.signUp({
-      email, password: senha,
-      options: { data: { nome } },
+    await saidaTerminada();
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(), password: senha,
+      options: { data: { nome: nome.trim() }, emailRedirectTo: window.location.origin },
     });
-    if (error) setErro(error.message);
+    if (error) setErro(mensagemDeErro(error));
+    // Com a confirmação de email ligada, o Supabase responde assim quando o email já tem conta
+    else if (!data.session && data.user?.identities?.length === 0) setErro("Esse email já tem conta. Volte e entre com a sua senha.");
     else {
-      localStorage.setItem("gq_novo_usuario", "1");
-      if (!(await onCadastrado())) setErro("Conta criada, mas não consegui entrar. Volte e faça login com seu email e senha.");
+      gravarLocal("gq_novo_usuario", 1);
+      if (!data.session) setConfirmar(email.trim());
+      else if (!(await onCadastrado())) setErro(ENTRAR_DEPOIS);
     }
     setCarregando(false);
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", padding: "20px", overflowY: "auto" }}>
+    <div style={FOLHA}>
       <main style={{ width: "100%", maxWidth: "400px", margin: "auto 0" }}>
         <div style={{ textAlign: "center", marginBottom: "24px" }}>
-          <h1 style={{ fontSize: "28px", fontWeight: 900, color: DS.t0, letterSpacing: "-0.03em" }}>
-            Criar Conta
-          </h1>
-          <p style={{ fontSize: "14px", color: DS.t2, marginTop: "4px" }}>Comece sua jornada bíblica hoje</p>
+          <h1 style={{ fontSize: "28px", fontWeight: 900, color: DS.t0, letterSpacing: "-0.03em" }}>{confirmar ? "Falta só um passo" : "Criar conta"}</h1>
+          <p style={{ fontSize: "15px", color: DS.t2, marginTop: "4px" }}>{confirmar ? "Confirme que o email é seu" : "Comece sua jornada bíblica hoje"}</p>
         </div>
+        {confirmar ? (
+          <div className="card-verbum" style={{ padding: "26px 22px" }}>
+            <Recado bom texto={`Enviamos um email para ${confirmar}. Toque no link que está nele para confirmar sua conta. Se não achar, olhe o spam.`} />
+            <button onClick={onVoltar} className="btn-primary" style={{ width: "100%", padding: 14, fontSize: 16 }}>Já confirmei, entrar</button>
+          </div>
+        ) : (
+          <Formulario aoEnviar={cadastrar}>
+            <Recado texto={erro} />
+            <Campo rotulo="Nome" tipo="text" valor={nome} onMudar={setNome} auto="name" dica="Seu nome na jornada" />
+            <Campo rotulo="E-mail" tipo="email" valor={email} onMudar={setEmail} auto="email" dica="seu@email.com" />
+            <Campo rotulo="Senha" tipo="password" valor={senha} onMudar={setSenha} auto="new-password" dica="Mínimo 6 caracteres" />
+            <button type="submit" disabled={carregando} className="btn-primary" style={{ width: "100%", padding: 14, fontSize: 16, margin: "6px 0 14px" }}>{carregando ? "Criando conta..." : "Criar conta"}</button>
+            <button type="button" onClick={onVoltar} className="btn-outline" style={{ width: "100%", padding: 13, fontSize: 15 }}>Voltar</button>
+          </Formulario>
+        )}
+      </main>
+    </div>
+  );
+}
 
-        <div className="card-verbum" style={{ padding: "28px 24px" }}>
-          {erro && (
-            <div style={{ background: DS.errorBg, border: `1px solid ${DS.errorBorda}`, borderRadius: "8px", padding: "10px 12px", marginBottom: "14px", color: DS.error, fontSize: "13px" }}>
-              {erro}
-            </div>
-          )}
+// Aberta pelo link do email de "Esqueci minha senha"
+function TelaNovaSenha({ onPronto }: { onPronto: () => Promise<boolean> }) {
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
 
-          {([["Nome", "text", "Seu nome na jornada"], ["E-mail", "email", "seu@email.com"], ["Senha", "password", "Mínimo 6 caracteres"]] as const).map(([label, type, placeholder], i) => (
-            <div key={label}>
-              <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>{label}</label>
-              <input
-                type={type}
-                value={[nome, email, senha][i]}
-                onChange={e => [setNome, setEmail, setSenha][i](e.target.value)}
-                placeholder={placeholder}
-                className="input-verbum"
-                style={{ marginBottom: "14px" }}
-              />
-            </div>
-          ))}
+  async function salvar() {
+    if (senha.length < 6) { setErro("A senha precisa ter pelo menos 6 caracteres."); return; }
+    setCarregando(true); setErro("");
+    const { error } = await supabase.auth.updateUser({ password: senha });
+    // Repetir com a mesma senha depois de uma falha ao abrir a conta não é erro
+    if (error && error.code !== "same_password") setErro(mensagemDeErro(error));
+    else if (!(await onPronto())) setErro("Senha salva, mas não consegui abrir sua conta. Confira a internet e toque de novo.");
+    setCarregando(false);
+  }
 
-          <button onClick={cadastrar} disabled={carregando} className="btn-primary"
-            style={{ width: "100%", padding: "14px", fontSize: "15px", marginBottom: "12px" }}>
-            {carregando ? "Criando conta..." : "Criar Conta"}
-          </button>
-          <button onClick={onVoltar} className="btn-outline"
-            style={{ width: "100%", padding: "13px", fontSize: "14px" }}>
-            Voltar
-          </button>
-        </div>
+  return (
+    <div style={FOLHA}>
+      <main style={{ width: "100%", maxWidth: 400, margin: "auto 0" }}>
+        <h1 style={{ fontSize: 28, fontWeight: 900, color: DS.t0, textAlign: "center", marginBottom: 20 }}>Crie sua senha nova</h1>
+        <Formulario aoEnviar={salvar}>
+          <Recado texto={erro} />
+          <Campo rotulo="Senha nova" tipo="password" valor={senha} onMudar={setSenha} auto="new-password" dica="Mínimo 6 caracteres" />
+          <button type="submit" disabled={carregando} className="btn-primary" style={{ width: "100%", padding: 14, fontSize: 16, marginTop: 6 }}>{carregando ? "Salvando..." : "Salvar e entrar"}</button>
+        </Formulario>
+      </main>
+    </div>
+  );
+}
+
+// Enquanto a conta abre, e quando ela não abre
+function TelaAbrindo({ falhou, onTentar, onSair }: { falhou: boolean; onTentar: () => void; onSair: () => void }) {
+  return (
+    <div style={{ ...FOLHA, textAlign: "center" }}>
+      <main role="status" style={{ width: "100%", maxWidth: 360, margin: "auto 0" }}>
+        <h1 style={{ fontSize: 36, fontWeight: 900, color: DS.blueDk, letterSpacing: "-0.03em", marginBottom: 14 }}>Discypulo</h1>
+        {falhou ? <>
+          <div style={{ display: "flex", justifyContent: "center" }}><PersonagemVivo nome="jonas" gesto="triste" largura={150} /></div>
+          <h2 style={{ fontSize: 23, fontWeight: 900, color: DS.t0, margin: "10px 0 8px" }}>Sem conexão</h2>
+          <p style={{ fontSize: 16, fontWeight: 700, color: DS.t1, lineHeight: 1.45, marginBottom: 22 }}>Não consegui carregar sua conta. Seu progresso está guardado, é só a internet voltar.</p>
+          <button onClick={onTentar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 17 }}>Tentar de novo</button>
+          <button onClick={onSair} style={LINK}>Entrar com outra conta</button>
+        </> : <p style={{ fontSize: 16, fontWeight: 700, color: DS.t2 }}>Carregando...</p>}
       </main>
     </div>
   );
@@ -370,7 +462,7 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
     let salvou = true;
     if (perfil.id === ID_DEMO) gravarLocal("gq_avatar_demo", avatar);
     else salvou = await salvarAvatar(perfil.id, avatar);
-    localStorage.removeItem("gq_novo_usuario");
+    apagarLocal("gq_novo_usuario");
     onConcluir(avatar, salvou);
   }
 
@@ -390,7 +482,7 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
   const legenda = (texto: string) => <p style={{ fontSize: "13px", fontWeight: 700, color: DS.t1, margin: "18px 0 12px" }}>{texto}</p>;
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center" }}>
+    <div className="editor" style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center" }}>
       <main style={{ width: "100%", maxWidth: "450px", display: "flex", flexDirection: "column", minHeight: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "14px 16px 6px", minHeight: "52px" }}>
           {onVoltar && (
@@ -401,7 +493,7 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
           <h1 style={{ fontSize: "20px", fontWeight: 900, color: DS.t0, letterSpacing: "-0.01em" }}>{onVoltar ? "Seu avatar" : "Crie seu avatar"}</h1>
         </div>
 
-        <div style={{ margin: "0 16px", padding: "12px 0 10px", borderRadius: "var(--r-xl)", background: DS.blueTint, display: "flex", justifyContent: "center", alignItems: "flex-end", flexShrink: 0 }}>
+        <div className="editor-avatar" style={{ margin: "0 16px", padding: "12px 0 10px", borderRadius: "var(--r-xl)", background: DS.blueTint, display: "flex", justifyContent: "center", alignItems: "flex-end", flexShrink: 0 }}>
           <AvatarSvg avatar={avatar} armadura={perfil.armadura} nivel={nivel} altura={210} />
           {avatar.companheiro && <img src={`/companheiros/${avatar.companheiro}.svg`} alt="" style={{ width: 76, height: 76, objectFit: "contain", marginBottom: 4 }} />}
         </div>
@@ -416,7 +508,7 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
           ))}
         </div>
 
-        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "4px 16px 20px" }}>
+        <div className="editor-opcoes" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "4px 16px 20px" }}>
           {aba === "Prontos" && (
             <div style={{ ...grade, gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
               {AVATARES_PRONTOS.map((a, i) => (
@@ -486,7 +578,7 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
           )}
         </div>
 
-        <div style={{ padding: "12px 16px 24px", borderTop: `1px solid ${DS.borderLt}`, flexShrink: 0 }}>
+        <div className="editor-rodape" style={{ padding: "12px 16px 24px", borderTop: `1px solid ${DS.borderLt}`, flexShrink: 0, background: DS.bg }}>
           <button onClick={confirmar} disabled={carregando} className="btn-primary" style={{ width: "100%", padding: "15px", fontSize: "15px" }}>
             {carregando ? "Salvando..." : onVoltar ? "Salvar avatar" : "Começar a jornada"}
           </button>
@@ -502,7 +594,7 @@ function TelaArmadura({ perfil }: { perfil: Perfil }) {
   const totalPecas = Object.values(pecasUnlocked).filter(Boolean).length;
 
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
+    <div className="coluna" style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
       {/* Header */}
       <Topo titulo="Armadura de Deus"><span className="badge badge-blue">{totalPecas} de 6 peças</span></Topo>
 
@@ -657,10 +749,13 @@ function BarraNavGlobal({ tela, onIr, missaoPendente, perfil }: {
 }
 
 // ── Tela INÍCIO: o caminho das lições ─────────────────────────────
-function TelaHome({ perfil, vidas, trilha, completos, progressoEtapas, visitante, onTrilhas, onEntrar, onEtapa }: {
+function TelaHome({ perfil, vidas, trilha, completos, progressoEtapas, recordes, visitante, onTrilha, onTrilhas, onEntrar, onEtapa }: {
   perfil: Perfil; vidas: number; trilha: Trilha; completos: Set<string>; progressoEtapas: Record<string, number>;
+  recordes: Record<string, number>; onTrilha: (t: Trilha) => void;
   visitante: boolean; onTrilhas: () => void; onEntrar: () => void; onEtapa: (c: CapituloPronto, etapa: number) => void;
 }) {
+  const ordem = Object.keys(TRILHAS) as Trilha[];
+  const proxima = [...ordem.slice(ordem.indexOf(trilha)), ...ordem].find(t => TRILHAS[t].capitulos.some(c => !completos.has(`${t}_${c.id}`)));
   const contador = (icone: React.ReactNode, valor: number, cor: string, nome: string) => (
     <span aria-label={`${nome}: ${valor}`} style={{ display: "flex", alignItems: "center", gap: 5, color: cor, fontWeight: 900, fontSize: 16 }}>{icone}{valor.toLocaleString("pt-BR")}</span>
   );
@@ -677,7 +772,17 @@ function TelaHome({ perfil, vidas, trilha, completos, progressoEtapas, visitante
           {contador(<Ico nome="vida" size={24} />, vidas, DS.error, "Vidas")}
         </div>
         <Caminho
-          trilha={trilha} completos={completos} etapasFeitas={progressoEtapas} onEtapa={(c, i) => { sfxClick(); onEtapa(c, i); }}
+          trilha={trilha} completos={completos} etapasFeitas={progressoEtapas} recordes={recordes}
+          fim={
+            <div className="card-hero" style={{ padding: "18px 20px 22px", marginTop: 14, textAlign: "center" }}>
+              <h2 style={{ fontSize: 23, fontWeight: 900, color: DS.t0 }}>Trilha completa!</h2>
+              <p style={{ fontSize: 16, fontWeight: 700, color: DS.t1, lineHeight: 1.45, margin: "4px 0 14px" }}>
+                {proxima ? `Você terminou ${TRILHAS[trilha].titulo}. A próxima é ${TRILHAS[proxima].titulo}.` : "Você terminou todas as trilhas. Refaça as etapas para buscar todos os acertos."}
+              </p>
+              {proxima && <button onClick={() => { sfxClick(); onTrilha(proxima); }} className="btn-primary" style={{ width: "100%", padding: 15, fontSize: 17 }}>Ir para {TRILHAS[proxima].titulo}</button>}
+            </div>
+          }
+          onEtapa={(c, i) => { sfxClick(); onEtapa(c, i); }}
           mascote={cap => {
             const nome = PERSONAGEM_DO_CAPITULO[`${trilha}_${cap.id}`];
             return nome ? <PersonagemVivo nome={nome} gesto="acena" />
@@ -761,7 +866,7 @@ function TelaMissoes({
 }: {
   perfil: Perfil;
   missoesCompletas: MissaoConcluida[];
-  onConcluir: (mc: MissaoConcluida, xp: number, talentos: number) => void;
+  onConcluir: (mc: MissaoConcluida) => Promise<{ xp: number; talentos: number; pendente: boolean }>;
   onVoltar: () => void;
 }) {
   const missao = getMissaoHoje();
@@ -771,34 +876,31 @@ function TelaMissoes({
   const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [concluido, setConcluido] = useState(false);
-  const [recompensas, setRecompensas] = useState({ xp: 0, talentos: 0 });
+  const [recompensas, setRecompensas] = useState({ xp: 0, talentos: 0, pendente: false });
 
-  function handleConcluir() {
-    if (!reflexao.trim()) return;
+  async function handleConcluir() {
+    if (!reflexao.trim() || enviando) return;
     setEnviando(true);
     sfxCapituloCompleto();
-    const mc: MissaoConcluida = { missaoId: missao.id, data: hoje, reflexao: reflexao.trim(), xpGanho: missao.xp };
-    setTimeout(() => {
-      onConcluir(mc, missao.xp, missao.talentos);
-      setRecompensas({ xp: missao.xp, talentos: missao.talentos });
-      setConcluido(true);
-      setEnviando(false);
-      setConfirmando(false);
-    }, 400);
+    setRecompensas(await onConcluir({ missaoId: missao.id, data: hoje, reflexao: reflexao.trim(), xpGanho: missao.xp }));
+    setConcluido(true);
+    setEnviando(false);
+    setConfirmando(false);
   }
 
   if (concluido) return (
     <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", justifyContent: "center", zIndex: 110 }}>
       <Confete />
       <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px 104px" }}>
-        <div className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, textAlign: "center" }}>
-          <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={190} humor="feliz" />
+        <div className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", gap: 16, textAlign: "center" }}>
+          <div className="quem-grande"><AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={190} humor="feliz" /></div>
           <h2 style={{ fontSize: 29, fontWeight: 900, color: DS.goldDk }}>Missão concluída!</h2>
           <p style={{ color: DS.t1, fontSize: 17, fontWeight: 700 }}>{missao.titulo}</p>
-          <div style={{ display: "flex", gap: 18, fontSize: 21, fontWeight: 900 }}>
+          {recompensas.pendente && <Recado bom texto="Você está sem internet. Sua reflexão está guardada e os pontos entram se a conexão voltar ainda hoje." />}
+          {recompensas.xp === 0 ? <p style={{ fontSize: 16, fontWeight: 700, color: DS.t1 }}>Você já tinha feito a missão de hoje em outro aparelho.</p> : <div style={{ display: "flex", gap: 18, fontSize: 21, fontWeight: 900 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 7, color: DS.blue }}><Icone nome="mana" size={26} />+{recompensas.xp} Maná</span>
             <span style={{ display: "flex", alignItems: "center", gap: 7, color: DS.goldDk }}><Icone nome="talento" size={26} />+{recompensas.talentos} Talentos</span>
-          </div>
+          </div>}
           <p style={{ fontFamily: "var(--font-verse)", fontSize: 16, color: DS.t1, lineHeight: 1.6 }}>{missao.versiculo}<br /><span style={{ fontSize: 14, fontWeight: 700, color: DS.t2 }}>{missao.referencia}</span></p>
         </div>
         <button onClick={onVoltar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 17, marginBottom: 5 }}>Continuar</button>
@@ -807,7 +909,7 @@ function TelaMissoes({
   );
 
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
+    <div className="coluna" style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
       {/* Header */}
       <Topo titulo="Missões"><span className="badge badge-blue">{missoesCompletas.length} concluídas</span></Topo>
 
@@ -877,6 +979,7 @@ function TelaMissoes({
                   O que você aprendeu com essa missão?
                 </p>
                 <textarea
+                  aria-label="O que você aprendeu com essa missão?"
                   value={reflexao}
                   onChange={e => setReflexao(e.target.value)}
                   placeholder="Escreva sua reflexão, o que sentiu, o que aconteceu..."
@@ -935,7 +1038,7 @@ function TelaMissoes({
                       </div>
                     </div>
                     <p style={{ fontSize: "15px", color: DS.t1, lineHeight: 1.5, fontStyle: "italic", fontFamily: "var(--font-verse)" }}>
-                      "{mc.reflexao}"
+                      {mc.reflexao ? `"${mc.reflexao}"` : "Registrada em outro aparelho."}
                     </p>
                   </div>
                 );
@@ -954,14 +1057,25 @@ function TelaMissoes({
   );
 }
 
+// O segundo toque de quem tocou duas vezes não pode valer na tela que acabou de entrar no lugar
+function useIgnorarToqueDuplo(chave: unknown) {
+  const desde = useRef(0);
+  useEffect(() => { if (chave) desde.current = Date.now(); }, [chave]);
+  return (e: React.SyntheticEvent) => { if (Date.now() - desde.current < 400) { e.stopPropagation(); e.preventDefault(); } };
+}
+
+const abrirAviso = (el: HTMLDialogElement | null) => { if (el && !el.open) el.showModal(); };
+
 // ── Tela QUIZ ─────────────────────────────────────────────────────
 function TelaQuiz({
   capitulo, trilha, perfil, vidas, questoes: questoesProp, recorde,
-  onConcluir, onPerderVida, onSemVidas, onFechar,
+  saindo, onSaindo, onConcluir, onPerderVida, onSemVidas, onFechar,
 }: {
   capitulo: Capitulo; trilha: Trilha; perfil: Perfil; vidas: number;
   questoes: Questao[];
   recorde?: number;
+  saindo: boolean;
+  onSaindo: (v: boolean) => void;
   onConcluir: (acertos: number) => void;
   onPerderVida: () => void;
   onSemVidas: () => void;
@@ -975,36 +1089,53 @@ function TelaQuiz({
   const [acertos, setAcertos] = useState(0);
   const [combo, setCombo] = useState(0);
   const [vidasRestantes, setVidasRestantes] = useState(vidas);
+  const [vidasNoInicio] = useState(vidas);
   const [feedback, setFeedback] = useState<{ certa: boolean; frase: string } | null>(null);
   const [pistaIdx, setPistaIdx] = useState(1);
   const [ordemToque, setOrdemToque] = useState<number[]>([]);
   const [wrongList, setWrongList] = useState<Questao[]>([]);
   const [phase, setPhase] = useState<"main" | "review-intro" | "review">("main");
   const [reviewIdx, setReviewIdx] = useState(0);
-  const [saindo, setSaindo] = useState(false);
+  const [concluindo, setConcluindo] = useState(false);
+  const corrigidaEm = useRef(0);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
   const xpGanho = ganhoDoQuiz(acertos, questoesPrincipais.length, recorde).xp;
 
   const isReview = phase === "review";
+  const perdeuVida = !isReview && vidasRestantes < vidasNoInicio;
   const questoes = isReview ? wrongList : questoesPrincipais;
   const questaoAtual = isReview ? reviewIdx : idx;
   const q = questoes[questaoAtual];
   const opcoes = getOpcoes(q);
   const correta = getCorreta(q);
   const progressoPct = ((questaoAtual + (confirmada ? 1 : 0)) / questoes.length) * 100;
+  // Leva o leitor de tela para a pergunta nova
+  const passo = `${phase}${questaoAtual}`, passoLido = useRef(passo);
+  useEffect(() => {
+    if (passoLido.current === passo) return;
+    passoLido.current = passo;
+    tituloRef.current?.focus({ preventScroll: true });
+  }, [passo]);
+  // Fechou o aviso de saída e ficou: o foco volta para a pergunta
+  const avisoAberto = useRef(false);
+  useEffect(() => {
+    if (avisoAberto.current && !saindo) tituloRef.current?.focus({ preventScroll: true });
+    avisoAberto.current = saindo;
+  }, [saindo]);
+  useEffect(() => { if (confirmada) corrigidaEm.current = Date.now(); }, [confirmada]);
   const podeVerificar = q.tipo === "ordenar_eventos" ? ordemToque.length === opcoes.length
     : q.tipo === "montar_versiculo" ? ordemToque.length > 0 : selecionada !== null;
 
   function confirmar() {
     if (confirmada) return;
     if (q.tipo === "ordenar_eventos") corrigir(ordemToque.every((v, i) => v === q.ordemCorreta[i]));
-    else if (q.tipo === "montar_versiculo") corrigir(ordemToque.map(i => opcoes[i]).join(" ") === semPontuacao(q.versiculo).join(" "));
+    else if (q.tipo === "montar_versiculo") corrigir(montouCerto(q, ordemToque.map(i => opcoes[i]).join(" ")));
     else if (selecionada !== null) corrigir(selecionada === correta);
   }
 
   function corrigir(certa: boolean) {
     setConfirmada(true);
-    const lista = certa ? FRASES_ACERTO : FRASES_ERRO;
-    setFeedback({ certa, frase: lista[Math.floor(Math.random() * lista.length)] });
+    setFeedback({ certa, frase: sortear(certa ? FRASES_ACERTO : FRASES_ERRO) });
     if (certa) {
       sfxAcerto(combo + 1);
       setCombo(combo + 1);
@@ -1022,16 +1153,21 @@ function TelaQuiz({
   }
 
   function proximo() {
-    if (vidasRestantes <= 0 && !isReview) { onSemVidas(); return; }
-    setFeedback(null); setSelecionada(null); setConfirmada(false); setPistaIdx(1); setOrdemToque([]);
-    if (questaoAtual + 1 < questoes.length) {
-      if (isReview) setReviewIdx(i => i + 1); else setIdx(i => i + 1);
-    } else if (!isReview && wrongList.length > 0) {
-      sfxRevisao(); setCombo(0); setPhase("review-intro");
-    } else {
+    // O segundo toque de quem tocou duas vezes em Verificar não pode pular a explicação
+    if (concluindo || Date.now() - corrigidaEm.current < 400) return;
+    sfxClick();
+    const temMais = questaoAtual + 1 < questoes.length;
+    if (vidasRestantes <= 0 && !isReview && temMais) { onSemVidas(); return; }
+    if (!temMais && (isReview || wrongList.length === 0)) {
+      setConcluindo(true);
       sfxCapituloCompleto();
       onConcluir(acertos);
+      return;
     }
+    setFeedback(null); setSelecionada(null); setConfirmada(false); setPistaIdx(1); setOrdemToque([]);
+    if (!temMais) { corrigidaEm.current = Date.now(); sfxRevisao(); setCombo(0); setPhase("review-intro"); }
+    else if (isReview) setReviewIdx(i => i + 1);
+    else setIdx(i => i + 1);
   }
 
   const eu = (altura: number, humor: Humor) =>
@@ -1040,14 +1176,14 @@ function TelaQuiz({
   if (phase === "review-intro") return (
     <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", justifyContent: "center" }}>
       <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px" }}>
-        <div className="anima-surge" style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, textAlign: "center" }}>
-          {eu(200, "calmo")}
-          <h2 style={{ fontSize: 24, fontWeight: 900, color: DS.t0, letterSpacing: "-0.01em" }}>Vamos rever o que faltou</h2>
+        <div className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", gap: "clamp(8px, 2.4vh, 20px)", textAlign: "center" }}>
+          <div className="quem-grande">{eu(200, "calmo")}</div>
+          <h2 ref={tituloRef} tabIndex={-1} style={{ fontSize: 24, fontWeight: 900, color: DS.t0, letterSpacing: "-0.01em", outline: "none" }}>Vamos rever o que faltou</h2>
           <p style={{ color: DS.t1, fontSize: 16, lineHeight: 1.6 }}>
             {wrongList.length === 1 ? "Uma questão volta agora." : `${wrongList.length} questões voltam agora.`} Aqui você não perde vidas.
           </p>
         </div>
-        <button onClick={() => { sfxClick(); setPhase("review"); }} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 16 }}>Continuar</button>
+        <button onClick={() => { if (Date.now() - corrigidaEm.current < 400) return; sfxClick(); setPhase("review"); }} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 16 }}>Continuar</button>
       </main>
     </div>
   );
@@ -1087,7 +1223,7 @@ function TelaQuiz({
           <button onClick={() => { sfxClick(); setPistaIdx(p => p + 1); }} style={{ background: "none", border: "none", color: DS.blue, fontWeight: 900, fontSize: 16, padding: "10px 0 0", cursor: "pointer" }}>Ver outra pista</button>
         )}
       </>;
-    } else if (q.tipo === "ordenar_eventos" || q.tipo === "combinar_pares") fala = q.enunciado;
+    } else if (q.tipo === "ordenar_eventos" || q.tipo === "combinar_pares") fala = sub(q.enunciado, perfil.nome);
     else if (q.tipo === "montar_versiculo") fala = `Você lembra de ${q.referencia}?`;
     // Quando a resposta é uma pessoa, quem pergunta é o avatar, para o desenho não entregar a resposta
     const secreto = q.tipo === "personagem_misterio" || q.tipo === "quem_disse";
@@ -1108,7 +1244,7 @@ function TelaQuiz({
     if (q.tipo === "fato_fake" || q.tipo === "verdade_mito") return (
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         {(q.tipo === "fato_fake" ? ["É fato", "É fake"] : ["Verdade", "Mito"]).map((texto, i) => (
-          <button key={i} className="opcao" data-estado={estadoDe(i)} disabled={confirmada} onClick={() => escolher(i)}
+          <button key={i} className="opcao" data-estado={estadoDe(i)} aria-pressed={selecionada === i} disabled={confirmada} onClick={() => escolher(i)}
             style={{ flexDirection: "column", justifyContent: "center", padding: "22px 10px", fontSize: 17, fontWeight: 900 }}>
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke={i === 0 ? "#2FA864" : "#F2495C"} strokeWidth="4.500" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               {i === 0 ? <path d="M4 13l5 5L20 6" /> : <path d="M6 6l12 12M18 6L6 18" />}
@@ -1134,7 +1270,7 @@ function TelaQuiz({
           const pos = ordemToque.indexOf(i);
           const estado = pos < 0 ? undefined : confirmada ? (q.ordemCorreta[pos] === i ? "certa" : "errada") : "escolhida";
           return (
-            <button key={i} className="opcao" data-estado={estado} disabled={confirmada}
+            <button key={i} className="opcao" data-estado={estado} aria-pressed={pos >= 0} disabled={confirmada}
               onClick={() => { sfxClick(); setOrdemToque(p => pos < 0 ? [...p, i] : p.filter(x => x !== i)); }}>
               <span className="opcao-letra">{pos < 0 ? "" : pos + 1}</span>
               <span style={{ flex: 1 }}>{ev}</span>
@@ -1147,7 +1283,7 @@ function TelaQuiz({
     return (
       <div style={emBloco ? { display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" } : { display: "flex", flexDirection: "column", gap: 10 }}>
         {opcoes.map((op, i) => (
-          <button key={i} className={emBloco ? "opcao opcao-bloco" : "opcao"} data-estado={estadoDe(i)} disabled={confirmada} onClick={() => escolher(i)}>
+          <button key={i} className={emBloco ? "opcao opcao-bloco" : "opcao"} data-estado={estadoDe(i)} aria-pressed={selecionada === i} disabled={confirmada} onClick={() => escolher(i)}>
             {!emBloco && <span className="opcao-letra">{i + 1}</span>}
             <span style={{ flex: 1 }}>{op}</span>
           </button>
@@ -1161,12 +1297,12 @@ function TelaQuiz({
     <div style={{ position: "fixed", inset: 0, overflow: "hidden", display: "flex", justifyContent: "center", background: DS.bg }}>
       <main style={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", minHeight: 0, position: "relative" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px" }}>
-          <button onClick={() => setSaindo(true)} aria-label="Sair do quiz" style={{ background: "none", border: "none", color: DS.t2, fontSize: 20, cursor: "pointer", padding: 2 }}><Ico nome="errado" size={30} cor="#A5AFC0" /></button>
+          <button onClick={() => onSaindo(true)} disabled={concluindo} aria-label="Sair do quiz" style={{ background: "none", border: "none", color: DS.t2, fontSize: 20, cursor: "pointer", padding: 2 }}><Ico nome="errado" size={30} cor="#A5AFC0" /></button>
           <div className="barra-quiz" role="progressbar" aria-valuenow={Math.round(progressoPct)} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso da lição"><div style={{ width: `${Math.max(progressoPct, 4)}%` }} /></div>
-          <span key={vidasRestantes} className={vidasRestantes < vidas ? "anima-quebra" : undefined} aria-label={`${vidasRestantes} vidas`} style={{ position: "relative", display: "flex", alignItems: "center", gap: 5, color: DS.error, fontWeight: 900, fontSize: 19 }}>
+          <span key={vidasRestantes} className={perdeuVida ? "anima-quebra" : undefined} aria-label={`${vidasRestantes} vidas`} style={{ position: "relative", display: "flex", alignItems: "center", gap: 5, color: DS.error, fontWeight: 900, fontSize: 19 }}>
             <Ico nome="vida" size={27} />
             {vidasRestantes}
-            {vidasRestantes < vidas && <span aria-hidden className="sobe-some" style={{ position: "absolute", right: 0, top: 18, fontSize: 15 }}>-1</span>}
+            {perdeuVida && <span aria-hidden className="sobe-some" style={{ position: "absolute", right: 0, top: 18, fontSize: 15 }}>-1</span>}
           </span>
         </div>
 
@@ -1177,7 +1313,7 @@ function TelaQuiz({
               ? <span key={combo} className="anima-surge" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 900, color: "#B85000", background: "#FFF1E3", borderRadius: 99, padding: "3px 11px" }}><Chama size={13} />{combo} seguidas{combo >= 4 ? ", em chamas!" : "!"}</span>
               : xpGanho > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: DS.blue }}>+{xpGanho} Maná</span>}
           </div>
-          <h2 style={{ fontSize: 24, fontWeight: 900, color: DS.t0, marginBottom: 6, lineHeight: 1.2 }}>{getTitulo(q)}</h2>
+          <h2 ref={tituloRef} tabIndex={-1} style={{ fontSize: 24, fontWeight: 900, color: DS.t0, marginBottom: 6, lineHeight: 1.2, outline: "none" }}>{getTitulo(q)}</h2>
           {renderCena()}
           {renderMontagem()}
           <div className="respostas">{renderOpcoes()}</div>
@@ -1198,8 +1334,8 @@ function TelaQuiz({
                 <p style={{ fontSize: 14, color: DS.t1, lineHeight: 1.5 }}>{q.explicacao}</p>
               </div>
             </div>
-            <button autoFocus className="afunda" onClick={() => { sfxClick(); proximo(); }} style={{ width: "100%", padding: 16, fontSize: 17, fontWeight: 900, border: "none", borderRadius: 16, cursor: "pointer", flexShrink: 0, boxShadow: `0 5px 0 ${feedback.certa ? "#146B3B" : "#A62235"}`, marginBottom: 5, color: "#FFFFFF", background: corFeedback }}>
-              Continuar
+            <button autoFocus className="afunda" disabled={concluindo} onClick={proximo} style={{ width: "100%", padding: 16, fontSize: 17, fontWeight: 900, border: "none", borderRadius: 16, cursor: "pointer", flexShrink: 0, boxShadow: `0 5px 0 ${feedback.certa ? "#0D4A28" : "#7E1520"}`, marginBottom: 5, color: "#FFFFFF", background: corFeedback }}>
+              {concluindo ? "Salvando..." : "Continuar"}
             </button>
           </div>
         ) : q.tipo !== "combinar_pares" && (
@@ -1208,16 +1344,14 @@ function TelaQuiz({
           </div>
         )}
 
-        {saindo && (
-          <div role="dialog" aria-modal="true" aria-label="Sair da lição" style={{ position: "absolute", inset: 0, zIndex: 90, background: "rgba(34,49,78,0.5)", display: "flex", alignItems: "flex-end" }}>
-            <div className="anima-sobe" style={{ width: "100%", background: DS.card, borderRadius: "24px 24px 0 0", padding: "22px 20px 26px", textAlign: "center" }}>
-              <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>{eu(120, "triste")}</div>
-              <p style={{ fontSize: 19, fontWeight: 900, color: DS.t0, marginBottom: 6 }}>Já vai embora?</p>
-              <p style={{ fontSize: 15, color: DS.t1, marginBottom: 20 }}>Se sair agora, o avanço desta etapa se perde.</p>
-              <button autoFocus onClick={() => setSaindo(false)} className="btn-primary" style={{ width: "100%", padding: 15, fontSize: 16 }}>Continuar aprendendo</button>
-              <button onClick={onFechar} style={{ background: "none", border: "none", color: DS.error, fontSize: 15, fontWeight: 700, padding: "16px 0 0", cursor: "pointer" }}>Sair da lição</button>
-            </div>
-          </div>
+        {saindo && !concluindo && (
+          <dialog ref={abrirAviso} className="aviso" aria-label="Sair da lição" onCancel={e => { e.preventDefault(); onSaindo(false); }}>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}><div className="quem-grande">{eu(120, "triste")}</div></div>
+            <p style={{ fontSize: 19, fontWeight: 900, color: DS.t0, marginBottom: 6 }}>Já vai embora?</p>
+            <p style={{ fontSize: 15, color: DS.t1, marginBottom: 20 }}>Se sair agora, o avanço desta etapa se perde.</p>
+            <button autoFocus onClick={() => onSaindo(false)} className="btn-primary" style={{ width: "100%", padding: 15, fontSize: 16 }}>Continuar aprendendo</button>
+            <button onClick={onFechar} style={{ background: "none", border: "none", color: DS.error, fontSize: 15, fontWeight: 700, padding: "16px 0 0", cursor: "pointer" }}>Sair da lição</button>
+          </dialog>
         )}
       </main>
     </div>
@@ -1226,23 +1360,27 @@ function TelaQuiz({
 
 // ── Tela RESULTADO ────────────────────────────────────────────────
 function TelaResultado({
-  capitulo, narrador, perfil, nivelAntes, acertos, total, xpGanho, talentosGanho, repetido, novasPecas, streakDias, capituloCompleto,
+  capitulo, narrador, perfil, nivelAntes, acertos, total, xpGanho, talentosGanho, repetido, novasPecas, streakDias, capituloCompleto, pendente,
   onReiniciar, onVoltar,
 }: {
   capitulo: Capitulo; narrador?: string; perfil: Perfil; nivelAntes: number; acertos: number; total: number;
   xpGanho: number; talentosGanho: number; repetido: boolean;
-  novasPecas: string[]; streakDias: number; capituloCompleto: boolean;
+  novasPecas: string[]; streakDias: number; capituloCompleto: boolean; pendente: boolean;
   onReiniciar: () => void; onVoltar: () => void;
 }) {
   const pct = Math.round((acertos / total) * 100);
   const perfeito = acertos === total;
-  const nivel = nivelDe(perfil.xp);
-  const [versiculo] = useState(() => VERSICULOS_FINAIS[Math.floor(Math.random() * VERSICULOS_FINAIS.length)]);
-  const [mostrarChama] = useState(() => streakDias > 0 && lerLocal<string>("gq_chama", "") !== hojeBrasil());
-  const passos = ["pontos", nivel > nivelAntes && "nivel", novasPecas.length > 0 && "armadura", mostrarChama && "sequencia"].filter(Boolean) as string[];
+  const [nivel] = useState(() => nivelDe(perfil.xp));
+  const [versiculo] = useState(() => sortear(VERSICULOS_FINAIS));
+  const [mostrarChama] = useState(() => streakDias > 0 && lerLocal<string>(chaveLocal("gq_chama", perfil.id), "") !== hojeBrasil());
+  // Fixo do começo ao fim, porque o banco pode responder com a comemoração aberta
+  const [passos] = useState(() => ["pontos", nivel > nivelAntes && "nivel", novasPecas.length > 0 && "armadura", mostrarChama && "sequencia"].filter(Boolean) as string[]);
   const [i, setI] = useState(0);
   const passo = passos[i];
-  useEffect(() => { if (passo === "sequencia") gravarLocal("gq_chama", hojeBrasil()); }, [passo]);
+  useEffect(() => { if (passo === "sequencia") gravarLocal(chaveLocal("gq_chama", perfil.id), hojeBrasil()); }, [passo, perfil.id]);
+  const ignorarToque = useIgnorarToqueDuplo(passo);
+  const passoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { passoRef.current?.focus({ preventScroll: true }); }, [passo]);
   const estrelas = perfeito ? 3 : pct >= 60 ? 2 : 1;
   useEffect(() => {
     if (passo === "nivel" || passo === "armadura") sfxUnlock();
@@ -1264,8 +1402,8 @@ function TelaResultado({
   return (
     <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", justifyContent: "center" }}>
       {(passo === "nivel" || (passo === "pontos" && pct >= 60)) && <Confete key={passo} quantidade={perfeito || passo === "nivel" ? 60 : 28} />}
-      <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px" }}>
-        <div key={passo} className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", gap: "clamp(8px, 2.2vh, 18px)", textAlign: "center" }}>
+      <main onClickCapture={ignorarToque} style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px" }}>
+        <div key={passo} ref={passoRef} tabIndex={-1} className="anima-surge" style={{ outline: "none", flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", gap: "clamp(8px, 2.2vh, 18px)", textAlign: "center" }}>
           {passo === "pontos" && <>
             <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
               {pct >= 60 && <span aria-hidden className="raios" />}
@@ -1285,6 +1423,7 @@ function TelaResultado({
               {caixa("Acertos", `${acertos}/${total}`, DS.success, "#FFFFFF", 0.2)}
               {caixa("Talentos", <Contador ate={talentosGanho} prefixo="+" />, DS.goldDk, "#FFFFFF", 0.3)}
             </div>
+            {pendente && <Recado bom texto="Você está sem internet. Sua lição está guardada e entra na conta quando a conexão voltar." />}
             <p style={{ fontFamily: "var(--font-verse)", fontSize: 16, color: DS.t1, lineHeight: 1.6, marginTop: 6 }}>
               {versiculo.texto}<br /><span style={{ fontSize: 13, fontWeight: 700, color: DS.t2 }}>{versiculo.ref}</span>
             </p>
@@ -1292,7 +1431,7 @@ function TelaResultado({
           {passo === "nivel" && <>
             <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
               <span aria-hidden className="raios" />
-              <div style={{ position: "relative" }}>{eu(240, "feliz")}</div>
+              <div className="quem-grande" style={{ position: "relative" }}>{eu(240, "feliz")}</div>
             </div>
             <h2 style={titulo}>Você chegou ao nível {nivel}!</h2>
             <p style={{ color: DS.t1, fontSize: 18, fontWeight: 700 }}>{tituloDoNivel(nivel)}</p>
@@ -1321,7 +1460,7 @@ function TelaResultado({
           </>}
         </div>
         <button onClick={() => { sfxClick(); if (ultimo) onVoltar(); else setI(i + 1); }} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 16, marginTop: 16 }}>Continuar</button>
-        {passo === "pontos" && !perfeito && (
+        {ultimo && !perfeito && (
           <button onClick={onReiniciar} style={{ background: "none", border: "none", color: DS.blue, fontSize: 15, fontWeight: 700, padding: "16px 0 0", cursor: "pointer" }}>Tentar melhorar</button>
         )}
       </main>
@@ -1331,7 +1470,7 @@ function TelaResultado({
 
 // ── Tela TRILHAS ──────────────────────────────────────────────────
 const COR_DA_TRILHA: Record<Trilha, [string, string]> = {
-  VT: ["#2F6BFF", "#1F4FCC"], NT: ["#12908A", "#0B6B66"], JESUS: ["#8A5BE8", "#6439BD"], HEROIS: ["#D9660F", "#A84A05"],
+  VT: ["#2A63F0", "#1F4FCC"], NT: ["#0B7A74", "#075551"], JESUS: ["#7A4CDB", "#5A33AD"], HEROIS: ["#B8530A", "#853B05"],
 };
 function TelaTrilhas({ atual, completos, onEscolher, onVoltar }: { atual: Trilha; completos: Set<string>; onEscolher: (t: Trilha) => void; onVoltar: () => void }) {
   return (
@@ -1392,13 +1531,13 @@ function TelaRanking({ perfil }: { perfil: Perfil }) {
   const posicao = jogadores.findIndex(j => j.id === perfil.id) + 1;
 
   const medalha = (pos: number) =>
-    pos === 1 ? "#DB9B00"
-    : pos === 2 ? "#7F8CA3"
-    : pos === 3 ? "#B0652A"
-    : "#64718C";
+    pos === 1 ? ["#FFC21A", DS.tinta]
+    : pos === 2 ? ["#C9D1DE", DS.t0]
+    : pos === 3 ? ["#9A5520", "#FFFFFF"]
+    : [DS.t3, "#FFFFFF"];
 
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
+    <div className="coluna" style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
       <Topo titulo="Ranking"><span className="badge badge-gray">{carregando ? "Carregando..." : `${jogadores.length} jogadores`}</span></Topo>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 120px" }}>
@@ -1433,9 +1572,9 @@ function TelaRanking({ perfil }: { perfil: Perfil }) {
                 }}>
                   <div style={{
                     width: "34px", height: "34px", borderRadius: "50%", flexShrink: 0,
-                    background: medalha(pos),
+                    background: medalha(pos)[0],
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    fontSize: pos <= 3 ? "14px" : "12px", fontWeight: "700", color: "white",
+                    fontSize: pos <= 3 ? "14px" : "12px", fontWeight: "700", color: medalha(pos)[1],
                   }}>
                     {pos}
                   </div>
@@ -1471,7 +1610,7 @@ function TelaPlanos({ onVoltar }: { onVoltar: () => void }) {
   ] as const;
 
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: DS.bg }}>
+    <div className="coluna" style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: DS.bg }}>
       <div style={{ padding: "14px 16px 0", display: "flex", alignItems: "center" }}>
         <button onClick={onVoltar} style={{ background: "none", border: "none", color: DS.t1, fontSize: "20px", cursor: "pointer", padding: "4px 8px", display: "flex", alignItems: "center" }}>
           {SETA}
@@ -1540,7 +1679,7 @@ function TelaPlanos({ onVoltar }: { onVoltar: () => void }) {
 
         {/* Plano gratuito */}
         <div style={{ background: DS.borderLt, borderRadius: "12px", padding: "14px 16px", marginBottom: "16px" }}>
-          <p style={{ fontSize: "13px", fontWeight: "700", color: DS.t3, marginBottom: "8px" }}>O plano gratuito inclui</p>
+          <p style={{ fontSize: "13px", fontWeight: "700", color: DS.t2, marginBottom: "8px" }}>O plano gratuito inclui</p>
           <p style={{ fontSize: "13px", color: DS.t2, lineHeight: 1.7 }}>
             Todas as lições, 5 vidas com recarga a cada 30 minutos e ranking público
           </p>
@@ -1553,15 +1692,35 @@ function TelaPlanos({ onVoltar }: { onVoltar: () => void }) {
 }
 
 // ── Tela SEM VIDAS ─────────────────────────────────────────────────
-function TelaSemVidas({ minutosProxima, onVoltar, onPremium }: {
-  minutosProxima: number;
+const relogioDasVidas = (p: Perfil) => ({ vidas: calcularVidasAtuais(p), minutos: minutosProxVida(p) });
+function TelaSemVidas({ perfil, onJogar, onVoltar, onPremium }: {
+  perfil: Perfil;
+  onJogar: () => void;
   onVoltar: () => void;
   onPremium: () => void;
 }) {
+  // Refaz a conta enquanto a pessoa espera
+  const [{ vidas, minutos }, setRelogio] = useState(() => relogioDasVidas(perfil));
+  useEffect(() => {
+    const t = setInterval(() => setRelogio(relogioDasVidas(perfil)), 5000);
+    return () => clearInterval(t);
+  }, [perfil]);
+
+  if (vidas > 0) return (
+    <div style={{ ...FOLHA, paddingBottom: 100 }}>
+      <div role="status" style={{ width: "100%", maxWidth: 380, margin: "auto 0", textAlign: "center" }}>
+        <div className="quem-grande" style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><PersonagemVivo nome="jonas" gesto="feliz" largura={170} /></div>
+        <h2 style={{ fontSize: 26, fontWeight: 900, color: DS.t0, marginBottom: 8 }}>{vidas === 1 ? "Você ganhou uma vida" : `Você tem ${vidas} vidas`}</h2>
+        <p style={{ fontSize: 16, fontWeight: 700, color: DS.t1, marginBottom: 24 }}>Já dá para jogar de novo.</p>
+        <button onClick={onJogar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 17 }}>Jogar</button>
+      </div>
+    </div>
+  );
+
   return (
-    <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "16px 20px 90px", overflowY: "auto" }}>
+    <div style={{ ...FOLHA, paddingBottom: 100 }}>
       <div style={{ width: "100%", maxWidth: "380px", margin: "auto 0", textAlign: "center" }}>
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><PersonagemVivo nome="jonas" gesto="triste" largura={170} /></div>
+        <div className="quem-grande" style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><PersonagemVivo nome="jonas" gesto="triste" largura={170} /></div>
         <h2 style={{ fontSize: "26px", fontWeight: "900", color: DS.t0, marginBottom: "8px" }}>
           Suas vidas acabaram
         </h2>
@@ -1576,7 +1735,7 @@ function TelaSemVidas({ minutosProxima, onVoltar, onPremium }: {
           display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px",
         }}>
           <span style={{ display: "flex", alignItems: "center", gap: 10 }}><Ico nome="relogio" size={26} />Próxima vida</span>
-          <span style={{ color: DS.t2, fontWeight: "400" }}>{minutosProxima} min</span>
+          <span style={{ color: DS.t2, fontWeight: "400" }}>{minutos} min</span>
         </button>
 
         <button onClick={onPremium} className="opcao" style={{ marginBottom: 18 }}>
@@ -1626,7 +1785,7 @@ function TelaAdmin({ onVoltar }: { onVoltar: () => void }) {
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: DS.bg }}>
+    <div className="coluna" style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: DS.bg }}>
       <Topo titulo="Painel Admin" onVoltar={onVoltar}><span className="badge badge-gray">{carregando ? "Carregando..." : `${usuarios.length} usuários`}</span></Topo>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 120px" }}>
@@ -1737,83 +1896,204 @@ export default function App() {
   return supabaseConfigured ? <Jogo /> : <TelaSetup />;
 }
 
+// Para onde o botão voltar do celular leva em cada tela. As outras voltam para o início.
+const TELA_ANTERIOR: Partial<Record<Tela, Tela>> = { cadastro: "login", criar_personagem: "perfil", planos: "perfil", admin: "perfil" };
+const SEM_INTERNET = "Sem conexão. Seu avanço está guardado neste aparelho e vai para a conta quando a internet voltar.";
+const SESSAO_ACABOU = "Sua sessão terminou. Entre de novo para continuar.";
+
 function Jogo() {
-  const [iniciando, setIniciando] = useState(true);
-  const [falhaSalvar, setFalhaSalvar] = useState(false);
+  const [abertura, setAbertura] = useState<"abrindo" | "falhou" | "pronta">("abrindo");
+  const [aviso, setAviso] = useState("");
+  const [recadoLogin, setRecadoLogin] = useState("");
   const [tela, setTela] = useState<Tela>("login");
   const [perfil, setPerfil] = useState<Perfil | null>(null);
-  // Visitante não tem conta: os pontos ficam no aparelho
-  useEffect(() => {
-    if (perfil?.id === ID_DEMO) gravarLocal("gq_perfil_demo", { xp: perfil.xp, talentos: perfil.talentos, armadura: perfil.armadura });
-  }, [perfil]);
+  const perfilRef = useRef<Perfil | null>(null); // sempre o mais novo, para o que termina depois de uma espera
+  const diaAberto = useRef(""); // último dia em que iniciar_sessao contou a sequência
+  const saindoDaConta = useRef(false);
+  const trocandoSenha = useRef(veioTrocarSenha);
+  const abrindoAgora = useRef(0); // número da última abertura. Uma mais velha que termina depois é ignorada
   const [vidasAtivas, setVidasAtivas] = useState(VIDAS_MAX);
   const [trilha, setTrilha] = useState<Trilha>("VT"); // última trilha aberta
   const [capitulo, setCapitulo] = useState<CapituloPronto | null>(null);
   const [progressoIds, setProgressoIds] = useState<Set<string>>(new Set());
-  const [progressoEtapas, setProgressoEtapas] = useState<Record<string, number>>({});
   const [recordes, setRecordes] = useState<Record<string, number>>({});
+  const [antigo, setAntigo] = useState<Record<string, number>>({});
+  const progressoEtapas = contarEtapas(recordes, antigo);
   const [etapaAtual, setEtapaAtual] = useState(0);
   const [lendoHistoria, setLendoHistoria] = useState(false);
+  const [saindoDaLicao, setSaindoDaLicao] = useState(false);
   const [missoesCompletas, setMissoesCompletas] = useState<MissaoConcluida[]>([]);
-  const [resultadoState, setResultadoState] = useState({ acertos: 0, total: 0, xp: 0, talentos: 0, repetido: false, novasPecas: [] as string[], nivelAntes: 1, capituloCompleto: false });
+  const [resultadoState, setResultadoState] = useState({ acertos: 0, total: 0, xp: 0, talentos: 0, repetido: false, novasPecas: [] as string[], nivelAntes: 1, capituloCompleto: false, pendente: false });
 
-  const atualizarVidas = useCallback((p: Perfil) => {
+  const trocarPerfil = useCallback((p: Perfil) => {
+    perfilRef.current = p;
+    setPerfil(p);
     setVidasAtivas(calcularVidasAtuais(p));
+    // Visitante não tem conta: os pontos ficam no aparelho
+    if (p.id === ID_DEMO) gravarLocal("gq_perfil_demo", { xp: p.xp, talentos: p.talentos, armadura: p.armadura });
   }, []);
 
-  const abrirPerfil = useCallback((p: Perfil, recs: Record<string, number>) => {
-    setPerfil(p);
-    atualizarVidas(p);
+  const abrirPerfil = useCallback((p: Perfil, recs: Record<string, number>, completos: string[], missoes: MissaoConcluida[]) => {
+    trocarPerfil(p);
     setRecordes(recs);
-    setProgressoEtapas(contarEtapas(recs, lerLocal<Record<string, number>>(chaveLocal("gq_etapas", p.id), {})));
+    setProgressoIds(new Set(completos));
+    setMissoesCompletas(missoes);
+    setAntigo(p.id === ID_DEMO ? {} : avancoAntigo(p));
     const salva = lerLocal<string>("gq_trilha", "VT");
     setTrilha(salva in TRILHAS ? salva as Trilha : "VT");
-    setMissoesCompletas(lerLocal<MissaoConcluida[]>(chaveLocal("gq_missoes", p.id), []));
-  }, [atualizarVidas]);
+  }, [trocarPerfil]);
 
-  const abrirDemo = useCallback((destino: Tela) => {
-    abrirPerfil(criarPerfilDemo(), lerLocal<Record<string, number>>(chaveLocal("gq_recordes", ID_DEMO), {}));
-    const feitas = contarEtapas(lerLocal<Record<string, number>>(chaveLocal("gq_recordes", ID_DEMO), {}), lerLocal<Record<string, number>>(chaveLocal("gq_etapas", ID_DEMO), {}));
-    setProgressoIds(new Set((Object.keys(TRILHAS) as Trilha[]).flatMap(t => TRILHAS[t].capitulos.filter(c => (feitas[`${t}_${c.id}`] ?? 0) >= c.etapas.length).map(c => `${t}_${c.id}`))));
+  const abrirDemo = useCallback((destino: Tela, recado = "") => {
+    abrindoAgora.current++;
+    const recs = lerLocal<Record<string, number>>(chaveLocal("gq_recordes", ID_DEMO), {});
+    abrirPerfil(criarPerfilDemo(), recs, capitulosCompletos(contarEtapas(recs)), lerLocal<MissaoConcluida[]>(chaveLocal("gq_missoes", ID_DEMO), []));
+    setRecadoLogin(recado);
+    setAviso("");
     setTela(destino);
+    setAbertura("pronta");
   }, [abrirPerfil]);
 
-  // Abre a conta logada. Devolve false se não deu para carregar o perfil.
+  // Envia o que ficou guardado. Se a sessão acabou, o que falta continua guardado para o próximo login.
+  const sincronizar = useCallback(async (): Promise<boolean> => {
+    const id = perfilRef.current?.id;
+    if (!id || id === ID_DEMO) return true;
+    const { perfil: novo, falha } = await enviarPendentes(id);
+    if (perfilRef.current?.id !== id) return false; // saiu da conta durante a espera
+    if (novo) trocarPerfil(novo);
+    if (falha === "sessao") { apagarLocal("gq_conta"); abrirDemo("login", SESSAO_ACABOU); }
+    else setAviso(falha === "rede" ? SEM_INTERNET : "");
+    return !falha;
+  }, [trocarPerfil, abrirDemo]);
+
+  // Virou o dia com o app aberto: conta a sequência e o prêmio do dia sem mudar de tela
+  const conferirDia = useCallback(async () => {
+    const id = perfilRef.current?.id;
+    if (!id || id === ID_DEMO || diaAberto.current === hojeBrasil()) return;
+    const dia = hojeBrasil();
+    const { perfil: novo } = await iniciarSessao();
+    if (novo?.id !== id || perfilRef.current?.id !== id) return;
+    diaAberto.current = dia;
+    trocarPerfil(novo);
+  }, [trocarPerfil]);
+
+  // Abre a conta logada. Devolve false se não deu para carregar.
   const abrirConta = useCallback(async (): Promise<boolean> => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) return false;
-    const p = await iniciarSessao();
+    const minha = ++abrindoAgora.current, dia = hojeBrasil();
+    const passada = () => minha !== abrindoAgora.current; // outra abertura começou e cuida do resto
+    const { perfil: p } = await iniciarSessao();
+    if (passada()) return true;
     if (!p) return false;
-    const [prog, missaoHoje, recs] = await Promise.all([carregarProgresso(p.id), carregarMissaoDoDia(p.id), carregarEtapas(p.id)]);
-    abrirPerfil(p, recs);
-    setProgressoIds(new Set(prog.filter(r => r.completo).map(r => `${r.trilha}_${r.capitulo_id}`)));
-    if (missaoHoje) {
-      const hoje = hojeBrasil();
-      setMissoesCompletas(lista => lista.some(m => m.missaoId === missaoHoje && m.data === hoje)
-        ? lista : [...lista, { missaoId: missaoHoje, data: hoje, reflexao: "", xpGanho: 0 }]);
-    }
-    setTela(localStorage.getItem("gq_novo_usuario") === "1" ? "criar_personagem" : "home");
-    return true;
-  }, [abrirPerfil]);
+    diaAberto.current = dia;
+    let dados;
+    try {
+      dados = await Promise.all([carregarProgresso(p.id), carregarEtapas(p.id), carregarMissoes(p.id).catch(() => [])]);
+    } catch { return passada(); }
+    if (passada()) return true;
+    const [progresso, doBanco, missoes] = dados;
 
-  // Checa sessão ao montar. Sem conta, entra como visitante.
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase.auth.getSession();
-        if (!data.session) abrirDemo("home");
-        else if (!(await abrirConta())) abrirDemo("login");
-      } catch {
-        abrirDemo("home");
+    // Conta nova leva o que a pessoa jogou como visitante. Conta com progresso fica como está.
+    if (progresso.length === 0 && Object.keys(doBanco).length === 0) {
+      const doVisitante = lerPendentes(p.id).length === 0 ? etapasDoVisitante() : [], avatar = lerLocal<Avatar | null>("gq_avatar_demo", null);
+      if (doVisitante.length > 0) {
+        guardarPendentes(p.id, ...doVisitante);
+        apagarLocal(chaveLocal("gq_recordes", ID_DEMO), "gq_etapas_demo", "gq_perfil_demo");
       }
-      setIniciando(false);
-    })();
+      if (avatar && !p.avatar) {
+        p.avatar = avatar;
+        if (await salvarAvatar(p.id, avatar)) apagarLocal("gq_avatar_demo");
+        if (passada()) return true;
+      }
+    }
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") abrirDemo("login");
+    const recs = juntarPendentes(doBanco, lerPendentes(p.id));
+    abrirPerfil(p, recs, [
+      ...progresso.filter(x => x.completo).map(x => `${x.trilha}_${x.capitulo_id}`),
+      ...capitulosCompletos(contarEtapas(recs)),
+    ], juntarMissoes(p, missoes));
+    gravarLocal("gq_conta", 1);
+    setRecadoLogin("");
+    setTela(trocandoSenha.current ? "nova_senha" : lerLocal<number>("gq_novo_usuario", 0) === 1 ? "criar_personagem" : "home");
+    setAbertura("pronta");
+    sincronizar();
+    return true;
+  }, [abrirPerfil, sincronizar]);
+
+  // Checa a sessão ao abrir. Quem nunca entrou começa como visitante.
+  // Quem tem conta não vira visitante por causa de internet ruim.
+  const abrirApp = useCallback(async () => {
+    const minha = ++abrindoAgora.current;
+    const tinhaConta = lerLocal<number>("gq_conta", 0) === 1; // lido antes, porque o aviso de saída do Supabase apaga
+    const limite = setTimeout(() => setAbertura(a => a === "abrindo" ? "falhou" : a), 8000);
+    const { estado, id } = await sessaoAtual().catch((): Sessao => ({ estado: "rede" }));
+    // Decidido uma vez só, na primeira abertura desta versão
+    if (estado !== "rede" && lerLocal("gq_missoes_dono", null) === null) gravarLocal("gq_missoes_dono", id ?? "");
+    if (minha !== abrindoAgora.current) { clearTimeout(limite); return; }
+    if (estado === "nenhuma") {
+      apagarLocal("gq_conta");
+      if (linkVencido) abrirDemo("login", "Esse link venceu ou já foi usado. Peça outro em Esqueci minha senha.");
+      else if (trocandoSenha.current) { trocandoSenha.current = false; abrirDemo("login", "Não consegui abrir o link da senha nova. Confira a internet e toque nele de novo."); }
+      else abrirDemo(tinhaConta ? "login" : "home", tinhaConta ? SESSAO_ACABOU : "");
+    } else if (estado === "rede" || !(await abrirConta())) {
+      setAbertura(a => a === "abrindo" ? "falhou" : a);
+    }
+    clearTimeout(limite);
+  }, [abrirConta, abrirDemo]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- só muda o estado depois de falar com o banco
+    abrirApp();
+    const { data: sub } = supabase.auth.onAuthStateChange((event, sessao) => {
+      const aberta = perfilRef.current?.id, ehConta = !!aberta && aberta !== ID_DEMO;
+      // Outra pessoa entrou em outra aba. O Supabase pede para não o chamar de dentro deste aviso.
+      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") && ehConta && sessao?.user.id !== aberta) setTimeout(abrirConta);
+      // O aviso chega em todas as abas, e só a que abriu o link troca a senha
+      if (event === "PASSWORD_RECOVERY" && veioTrocarSenha) { trocandoSenha.current = true; setTela("nova_senha"); }
+      if (event !== "SIGNED_OUT" || !ehConta) return; // na abertura quem decide é abrirApp
+      apagarLocal("gq_conta");
+      abrirDemo("login", saindoDaConta.current ? "" : SESSAO_ACABOU);
     });
     return () => sub.subscription.unsubscribe();
-  }, [abrirConta, abrirDemo]);
+  }, [abrirApp, abrirConta, abrirDemo]);
+
+  // A internet voltou ou a pessoa voltou para o app
+  useEffect(() => {
+    const voltou = () => {
+      if (document.visibilityState !== "visible") return;
+      conferirDia();
+      const id = perfilRef.current?.id;
+      if (id && lerPendentes(id).length > 0) sincronizar();
+    };
+    window.addEventListener("online", voltou);
+    document.addEventListener("visibilitychange", voltou);
+    return () => {
+      window.removeEventListener("online", voltou);
+      document.removeEventListener("visibilitychange", voltou);
+    };
+  }, [conferirDia, sincronizar]);
+
+  // Botão voltar do celular. Fora do início existe sempre uma entrada a mais no histórico:
+  // o voltar consome essa entrada em vez de fechar o app.
+  const temEntrada = useRef(false);
+  useEffect(() => {
+    if (abertura !== "pronta") return;
+    if (window.history.state?.discypulo) temEntrada.current = true; // sobrou de antes de recarregar a página
+    const guardar = () => { window.history.pushState({ discypulo: true }, ""); temEntrada.current = true; };
+    if (tela !== "home" && !temEntrada.current) guardar();
+    const voltar = () => {
+      if (window.history.state?.discypulo) { temEntrada.current = true; return; }
+      if (!temEntrada.current) return;
+      temEntrada.current = false;
+      trocandoSenha.current = false;
+      setRecadoLogin("");
+      const semAvatar = tela === "criar_personagem" && lerLocal<number>("gq_novo_usuario", 0) === 1;
+      if (semAvatar) apagarLocal("gq_novo_usuario");
+      if (tela === "home") window.history.back();
+      else if (tela === "jogo" && !lendoHistoria) { guardar(); setSaindoDaLicao(v => !v); }
+      else setTela(semAvatar ? "home" : TELA_ANTERIOR[tela] ?? "home");
+    };
+    window.addEventListener("popstate", voltar);
+    return () => window.removeEventListener("popstate", voltar);
+  }, [tela, lendoHistoria, abertura]);
 
   // Desbloquear AudioContext no primeiro gesto (iOS exige ser síncrono)
   useEffect(() => {
@@ -1829,74 +2109,88 @@ function Jogo() {
   // Recarrega vidas a cada minuto
   useEffect(() => {
     if (!perfil) return;
-    const t = setInterval(() => atualizarVidas(perfil), 60000);
+    const t = setInterval(() => setVidasAtivas(calcularVidasAtuais(perfil)), 60000);
     return () => clearInterval(t);
-  }, [perfil, atualizarVidas]);
+  }, [perfil]);
+
+  // Se demorar, a tela segue e o envio termina por trás
+  const salvarAgora = () => comLimite(conferirDia().then(sincronizar), 7000, false);
 
   async function handleConcluirQuiz(acertos: number) {
     if (!perfil || !capitulo) return;
-    const chave = `${trilha}_${capitulo.id}`;
-    const totalQuestoes = capitulo.etapas[etapaAtual].length;
-    const recorde = recordes[`${chave}_${etapaAtual}`];
-    const ganho = ganhoDoQuiz(acertos, totalQuestoes, recorde);
-    const novosRecordes = { ...recordes, [`${chave}_${etapaAtual}`]: Math.max(acertos, recorde ?? 0) };
-    setRecordes(novosRecordes);
-    if (perfil.id === ID_DEMO) gravarLocal(chaveLocal("gq_recordes", ID_DEMO), novosRecordes);
+    const chave = `${trilha}_${capitulo.id}`, chaveEtapa = `${chave}_${etapaAtual}`;
+    const total = capitulo.etapas[etapaAtual].length;
+    const ehConta = perfil.id !== ID_DEMO;
+
+    // Guarda antes de qualquer espera: se o app fechar agora, a lição não se perde
+    const jaEsperavam = lerPendentes(perfil.id).length > 0;
+    if (ehConta) guardarPendentes(perfil.id, { tipo: "etapa", trilha, capitulo: capitulo.id, etapa: etapaAtual, acertos });
+
+    // O prêmio mostrado usa o recorde do banco, que pode ter mudado em outro aparelho
+    let recorde: number | undefined = recordes[chaveEtapa];
+    if (ehConta && !jaEsperavam) {
+      const doBanco = await comLimite(carregarRecorde(perfil.id, trilha, capitulo.id, etapaAtual).catch(() => undefined), 3000, undefined);
+      if (doBanco !== undefined) recorde = Math.max(doBanco, recorde ?? 0);
+    }
+    const ganho = ganhoDoQuiz(acertos, total, recorde);
+    const novosRecordes = { ...recordes, [chaveEtapa]: Math.max(acertos, recorde ?? 0) };
 
     // Refazer uma etapa antiga nunca reduz o avanço. O capítulo fecha quando todas estiverem feitas.
-    const novaContagem = Math.min(Math.max(progressoEtapas[chave] ?? 0, etapaAtual + 1), capitulo.etapas.length);
-    const novoProgresso = { ...progressoEtapas, [chave]: novaContagem };
-    setProgressoEtapas(novoProgresso);
-    gravarLocal(chaveLocal("gq_etapas", perfil.id), novoProgresso);
-    const completo = novaContagem >= capitulo.etapas.length;
-    if (completo) setProgressoIds(prev => new Set([...prev, chave]));
+    const completo = (contarEtapas(novosRecordes)[chave] ?? 0) >= capitulo.etapas.length;
+    const completos = new Set(progressoIds);
+    if (completo) completos.add(chave);
 
-    // Verifica armadura
-    const contagens: Record<Trilha, number> = { VT: 0, NT: 0, JESUS: 0, HEROIS: 0 };
-    progressoIds.forEach(id => {
-      const partes = id.split("_");
-      const t = partes[0] as Trilha;
-      contagens[t] = (contagens[t] || 0) + 1;
-    });
-    if (completo && !progressoIds.has(chave)) contagens[trilha]++;
-
-    const local = { ...perfil, xp: perfil.xp + ganho.xp, talentos: perfil.talentos + ganho.talentos };
-    local.armadura = verificarArmaduraDesbloqueios(local, contagens);
-    let atualizado: Perfil = local;
-    if (perfil.id !== ID_DEMO) {
-      const salvo = await concluirEtapa(trilha, capitulo.id, etapaAtual, acertos);
-      setFalhaSalvar(!salvo);
-      if (salvo) atualizado = salvo;
+    let salvou = true;
+    const antes = perfilRef.current ?? perfil;
+    if (ehConta) {
+      salvou = await salvarAgora();
+      if (!salvou) setAviso(""); // a tela de resultado já conta que ficou guardado
     }
-    const novasPecas = (Object.keys(atualizado.armadura) as (keyof typeof atualizado.armadura)[])
-      .filter(k => atualizado.armadura[k] && !perfil.armadura[k]);
-    setPerfil(atualizado);
-    atualizarVidas(atualizado);
-
-    setResultadoState({ acertos, total: totalQuestoes, xp: ganho.xp, talentos: ganho.talentos, repetido: recorde !== undefined, novasPecas, nivelAntes: nivelDe(perfil.xp), capituloCompleto: completo });
+    if (perfilRef.current?.id !== perfil.id) return; // a sessão acabou no meio: a tela de login já abriu
+    if (!ehConta || !salvou) {
+      const contagens: Record<Trilha, number> = { VT: 0, NT: 0, JESUS: 0, HEROIS: 0 };
+      completos.forEach(id => { contagens[id.split("_")[0] as Trilha]++; });
+      const base = perfilRef.current;
+      const local = { ...base, xp: base.xp + ganho.xp, talentos: base.talentos + ganho.talentos };
+      trocarPerfil({ ...local, armadura: verificarArmaduraDesbloqueios(local, contagens) });
+    }
+    const depois = perfilRef.current;
+    if (!ehConta) gravarLocal(chaveLocal("gq_recordes", ID_DEMO), novosRecordes);
+    setRecordes(novosRecordes);
+    setProgressoIds(completos);
+    const novasPecas = (Object.keys(depois.armadura) as (keyof typeof depois.armadura)[]).filter(k => depois.armadura[k] && !antes.armadura[k]);
+    setResultadoState({
+      acertos, total, xp: ganho.xp, talentos: ganho.talentos, repetido: recorde !== undefined, novasPecas,
+      nivelAntes: nivelDe(depois.xp - ganho.xp), capituloCompleto: completo, pendente: !salvou,
+    });
     setTela("resultado");
   }
 
-  async function handleConcluirMissao(mc: MissaoConcluida, xpGanho: number, talentosGanho: number) {
-    if (!perfil) return;
+  async function handleConcluirMissao(mc: MissaoConcluida) {
+    const { xp = 0, talentos = 0 } = MISSOES.find(m => m.id === mc.missaoId) ?? {};
+    if (!perfil) return { xp, talentos, pendente: false };
     const novo = [...missoesCompletas, mc];
     setMissoesCompletas(novo);
     gravarLocal(chaveLocal("gq_missoes", perfil.id), novo);
+    let salvou = true;
     if (perfil.id !== ID_DEMO) {
-      const salvo = await concluirMissao(mc.missaoId);
-      setFalhaSalvar(!salvo);
-      if (salvo) { setPerfil(salvo); return; }
+      guardarPendentes(perfil.id, { tipo: "missao", missaoId: mc.missaoId, data: mc.data });
+      const feitas = await comLimite(carregarMissoes(perfil.id, false).catch(() => []), 3000, []);
+      salvou = await salvarAgora();
+      if (!salvou) setAviso("");
+      if (feitas.some(m => m.data === mc.data)) return { xp: 0, talentos: 0, pendente: false };
     }
-    setPerfil(p => p ? { ...p, xp: p.xp + xpGanho, talentos: p.talentos + talentosGanho } : p);
+    const base = perfilRef.current;
+    if (base?.id === perfil.id && (!salvou || base.id === ID_DEMO)) trocarPerfil({ ...base, xp: base.xp + xp, talentos: base.talentos + talentos });
+    return { xp, talentos, pendente: !salvou };
   }
 
   // Desconta na hora do erro, para valer mesmo se a pessoa sair no meio do quiz
   async function handlePerderVida() {
-    if (!perfil) return;
-    const local = { ...perfil, ...descontarVida(perfil) };
-    setPerfil(local);
-    atualizarVidas(local);
-    if (perfil.id !== ID_DEMO) setFalhaSalvar(!(await perderVida()));
+    const atual = perfilRef.current;
+    if (!atual) return;
+    trocarPerfil({ ...atual, ...descontarVida(atual) });
+    if (atual.id !== ID_DEMO) await perderVida();
   }
 
   function abrirTrilha(t: Trilha) {
@@ -1905,18 +2199,50 @@ function Jogo() {
     setTela("home");
   }
 
-  async function handleSair() {
-    await supabase.auth.signOut({ scope: "local" });
-    abrirDemo("login");
+  function jogar() {
+    if (!perfil) return;
+    const vidas = calcularVidasAtuais(perfil); // a contagem da tela pode ter até um minuto de atraso
+    setVidasAtivas(vidas);
+    setSaindoDaLicao(false);
+    setTela(vidas > 0 ? "jogo" : "sem_vidas");
   }
 
+  async function handleSair() {
+    saindoDaConta.current = true;
+    trocandoSenha.current = false;
+    abrindoAgora.current++;
+    apagarLocal("gq_conta");
+    await sairDaConta();
+    abrirDemo("login");
+    saindoDaConta.current = false;
+  }
+
+  // Fim da lição: os botões da tela nova ficam onde estava o Continuar
+  const [telaAntes, setTelaAntes] = useState(tela), [trocaDaLicao, setTrocaDaLicao] = useState(0);
+  if (telaAntes !== tela) {
+    setTelaAntes(tela);
+    if (tela === "sem_vidas" || telaAntes === "resultado") setTrocaDaLicao(trocaDaLicao + 1);
+  }
+  const ignorarToque = useIgnorarToqueDuplo(trocaDaLicao);
+
   // ── Roteamento ─────────────────────────────────────────────────
-  if (iniciando) return <div style={{ position: "fixed", inset: 0, background: "var(--bg)" }} />;
+  if (abertura !== "pronta") return <TelaAbrindo falhou={abertura === "falhou"} onTentar={() => { setAbertura("abrindo"); abrirApp(); }} onSair={handleSair} />;
+
+  if (tela === "nova_senha") return (
+    <TelaNovaSenha onPronto={async () => {
+      trocandoSenha.current = false;
+      if (await abrirConta()) return true;
+      trocandoSenha.current = true;
+      return false;
+    }} />
+  );
 
   if (tela === "login") return (
     <TelaLogin
+      key={recadoLogin}
+      recado={recadoLogin}
       onLogin={abrirConta}
-      onVisitante={() => setTela("home")}
+      onVisitante={() => { setRecadoLogin(""); setTela("home"); }}
       onCadastro={() => setTela("cadastro")}
     />
   );
@@ -1931,10 +2257,12 @@ function Jogo() {
   if (tela === "criar_personagem" && perfil) return (
     <TelaCriarPersonagem
       perfil={perfil}
-      onVoltar={localStorage.getItem("gq_novo_usuario") === "1" ? undefined : () => setTela("perfil")}
+      onVoltar={lerLocal<number>("gq_novo_usuario", 0) === 1 ? undefined : () => setTela("perfil")}
       onConcluir={(avatar, salvou) => {
-        setPerfil(p => p ? { ...p, avatar } : p);
-        setFalhaSalvar(!salvou);
+        const atual = perfilRef.current; // pode ter mudado enquanto o avatar era salvo
+        if (atual?.id !== perfil.id) return;
+        trocarPerfil({ ...atual, avatar });
+        setAviso(salvou ? "" : "Não consegui salvar seu avatar. Confira a internet e salve de novo.");
         setTela("home");
       }}
     />
@@ -1953,15 +2281,14 @@ function Jogo() {
     <TelaHome
       key={trilha}
       perfil={perfil} vidas={vidasAtivas} trilha={trilha}
-      completos={progressoIds} progressoEtapas={progressoEtapas}
+      completos={progressoIds} progressoEtapas={progressoEtapas} recordes={recordes} onTrilha={abrirTrilha}
       visitante={perfil.id === ID_DEMO}
       onTrilhas={() => setTela("trilhas")}
       onEntrar={() => setTela("login")}
       onEtapa={(cap, idx) => {
-        if (vidasAtivas <= 0) { setTela("sem_vidas"); return; }
         setCapitulo(cap); setEtapaAtual(idx);
         setLendoHistoria(historiaDaEtapa(trilha, cap.id, idx).length > 0);
-        setTela("jogo");
+        jogar();
       }}
     />
   );
@@ -1996,7 +2323,8 @@ function Jogo() {
   );
   else if (tela === "sem_vidas") conteudo = (
     <TelaSemVidas
-      minutosProxima={minutosProxVida(perfil)}
+      perfil={perfil}
+      onJogar={jogar}
       onVoltar={() => setTela("home")}
       onPremium={() => setTela("planos")}
     />
@@ -2005,7 +2333,7 @@ function Jogo() {
     <TelaMissoes
       perfil={perfil}
       missoesCompletas={missoesCompletas}
-      onConcluir={(mc, xp, talentos) => { handleConcluirMissao(mc, xp, talentos); }}
+      onConcluir={handleConcluirMissao}
       onVoltar={() => setTela("home")}
     />
   );
@@ -2023,6 +2351,7 @@ function Jogo() {
       capitulo={capitulo} trilha={trilha} perfil={perfil} vidas={vidasAtivas}
       questoes={capitulo.etapas[etapaAtual]}
       recorde={recordes[`${trilha}_${capitulo.id}_${etapaAtual}`]}
+      saindo={saindoDaLicao} onSaindo={setSaindoDaLicao}
       onConcluir={handleConcluirQuiz}
       onPerderVida={handlePerderVida}
       onSemVidas={() => setTela("sem_vidas")}
@@ -2036,6 +2365,7 @@ function Jogo() {
       perfil={perfil}
       nivelAntes={resultadoState.nivelAntes}
       capituloCompleto={resultadoState.capituloCompleto}
+      pendente={resultadoState.pendente}
       acertos={resultadoState.acertos}
       total={resultadoState.total}
       xpGanho={resultadoState.xp}
@@ -2043,23 +2373,23 @@ function Jogo() {
       talentosGanho={resultadoState.talentos}
       repetido={resultadoState.repetido}
       novasPecas={resultadoState.novasPecas}
-      onReiniciar={() => setTela(vidasAtivas <= 0 ? "sem_vidas" : "jogo")}
+      onReiniciar={jogar}
       onVoltar={() => setTela("home")}
     />
   );
 
   return (
-    <>
+    <div onClickCapture={ignorarToque}>
       <div key={tela} className="tela-entra">{conteudo}</div>
-      {falhaSalvar && (
-        <div role="alert" style={{ position: "fixed", top: 12, left: 16, right: 16, zIndex: 300, maxWidth: 418, margin: "0 auto", background: DS.errorBg, border: `1px solid ${DS.errorBorda}`, borderRadius: 10, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: DS.error }}>
-          <span style={{ flex: 1 }}>Não foi possível salvar sua última alteração. Confira sua conexão.</span>
-          <button onClick={() => setFalhaSalvar(false)} style={{ background: "none", border: "none", color: DS.error, fontWeight: 700, cursor: "pointer" }}>Fechar</button>
+      {aviso && (
+        <div role="alert" style={{ position: "fixed", top: 12, left: 16, right: 16, zIndex: 300, maxWidth: 418, margin: "0 auto", background: DS.errorBg, border: `1px solid ${DS.errorBorda}`, borderRadius: 10, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 700, lineHeight: 1.4, color: DS.error }}>
+          <span style={{ flex: 1 }}>{aviso}</span>
+          <button onClick={() => setAviso("")} style={{ background: "none", border: "none", color: DS.error, fontWeight: 700, cursor: "pointer" }}>Fechar</button>
         </div>
       )}
       {mostrarNav && (
         <BarraNavGlobal tela={tela} onIr={setTela} missaoPendente={!missaoConcluidaHoje} perfil={perfil} />
       )}
-    </>
+    </div>
   );
 }

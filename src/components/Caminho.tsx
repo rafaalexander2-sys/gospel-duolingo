@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { TRILHAS, dadosDaEtapa, type CapituloPronto, type TrilhaId } from "@/data";
 import { Ico, type NomeIcone } from "@/components/Icones";
 
-const CORES = [["#D9660F", "#A84A05"], ["#12908A", "#0B6B66"], ["#8A5BE8", "#6439BD"], ["#D9475E", "#A92F44"], ["#2F6BFF", "#1F4FCC"], ["#CE3F8A", "#9C2A66"]];
+const CORES = [["#B8530A", "#853B05"], ["#0B7A74", "#075551"], ["#7A4CDB", "#5A33AD"], ["#C2364D", "#8F2437"], ["#2A63F0", "#1F4FCC"], ["#BF3480", "#8E235D"]];
 const DESVIOS = [0, 46, 74, 46, 0, -10];
 const ICONES: NomeIcone[] = ["estrela", "livro", "coroa", "estrela", "coroa"];
 
@@ -14,11 +14,13 @@ const rolarAte = (el: HTMLElement | null) => {
 };
 
 // A tela inicial: todos os capítulos da trilha em um caminho só, e cada bola é uma etapa
-export function Caminho({ trilha, completos, etapasFeitas, mascote, onEtapa, aviso }: {
+export function Caminho({ trilha, completos, etapasFeitas, recordes, mascote, onEtapa, aviso, fim }: {
   trilha: TrilhaId; completos: Set<string>; etapasFeitas: Record<string, number>;
   mascote: (cap: CapituloPronto) => React.ReactNode;
   onEtapa: (cap: CapituloPronto, etapa: number) => void;
+  recordes: Record<string, number>;
   aviso?: React.ReactNode;
+  fim: React.ReactNode; // aparece quando a trilha inteira está feita
 }) {
   const { capitulos, titulo } = TRILHAS[trilha];
   const [aberta, setAberta] = useState<string | null>(null);
@@ -28,12 +30,13 @@ export function Caminho({ trilha, completos, etapasFeitas, mascote, onEtapa, avi
   useEffect(() => { if (idxAtual > 0 || atualRef.current?.dataset.etapa !== "0") atualRef.current?.scrollIntoView({ block: "center" }); }, [idxAtual]);
 
   return (
-    <div className="caminho" onClick={() => setAberta(null)}>
+    <div className="caminho" onClick={() => setAberta(null)} onKeyDown={e => { if (e.key === "Escape") setAberta(null); }}>
       {aviso}
+      {idxAtual === -1 && fim}
       {capitulos.map((cap, c) => {
         const chave = `${trilha}_${cap.id}`, completo = completos.has(chave);
         const total = cap.etapas.length;
-        const feitas = completo ? total : Math.min(etapasFeitas[chave] ?? 0, total);
+        const feitas = completo ? total : Math.min(etapasFeitas[chave] ?? 0, total - 1);
         const liberado = c === 0 || completo || completos.has(`${trilha}_${capitulos[c - 1].id}`);
         const lado = c % 2 ? 1 : -1;
         const [cor, sombra] = CORES[c % CORES.length];
@@ -47,6 +50,7 @@ export function Caminho({ trilha, completos, etapasFeitas, mascote, onEtapa, avi
                 const feita = trofeu ? completo : i < feitas;
                 const atual = !trofeu && liberado && !completo && i === feitas;
                 const aceso = feita || atual;
+                const melhor = recordes[`${chave}_${i}`];
                 const { nome, dificuldade } = trofeu ? { nome: "Troféu", dificuldade: "" } : dadosDaEtapa(cap, i);
                 return (
                   <div key={i} ref={atual ? atualRef : undefined} data-etapa={c === 0 ? i : undefined}
@@ -65,6 +69,7 @@ export function Caminho({ trilha, completos, etapasFeitas, mascote, onEtapa, avi
                         <p>{trofeu ? (feita ? "Capítulo completo. Parabéns!" : "Termine todas as etapas para ganhar.")
                           : aceso ? `Etapa ${i + 1} de ${total}. Nível ${dificuldade.toLowerCase()}, ${etapa.length} questões.`
                           : "Termine as etapas anteriores para abrir."}</p>
+                        {!trofeu && melhor !== undefined && <p>Seu melhor: {melhor} de {etapa.length}</p>}
                         {!trofeu && aceso && <button onClick={() => onEtapa(cap, i)}>{feita ? "Refazer" : "Começar"}</button>}
                       </div>
                     )}
