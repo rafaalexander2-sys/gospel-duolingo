@@ -144,6 +144,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 - A fila só envia se quem está logado for o dono dela. `abrindoAgora` numera as aberturas: depois de cada espera, a mais velha desiste. Espera de rede na tela sempre com `comLimite`
 - `useIgnorarToqueDuplo` segura os primeiros 400 ms depois do fim da lição e entre os passos do resultado (robô de teste precisa esperar isso)
 - Diário anterior a esta versão (`gq_missoes`) só vai para a conta que já estava aberta no aparelho (`gq_missoes_dono`)
+- SQL: `06-ranking-chama.sql` (`carregar_ranking`, só para quem tem conta, zera a chama de quem parou). Executado no Supabase em 2026-12-30
 
 ---
 
@@ -154,6 +155,5 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 ## Pendências / próximos passos conhecidos
 
 - Bônus das peças da armadura no jogo: não implementados
-- `supabase/06-ranking-chama.sql` ainda não foi executado. O app funciona sem ele, mas o ranking mostra a chama de quem parou
 - Para `Esqueci minha senha`, o endereço do site precisa estar em Authentication, URL Configuration, no Supabase
 - O texto das reflexões fica só no localStorage (a conclusão da missão do dia já vai para o Supabase)
