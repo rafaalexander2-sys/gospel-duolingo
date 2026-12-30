@@ -2,20 +2,20 @@
 
 # Discypulo — Contexto do Projeto
 
-App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"use client"`), React 19, Supabase (auth + banco), TypeScript. Todo o app vive em um único arquivo: `src/app/page.tsx` (~2700 linhas); efeitos e exercícios animados em `src/components/Efeitos.tsx`.
+App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"use client"`), React 19, Supabase (auth + banco), TypeScript. Todo o app vive em um único arquivo: `src/app/page.tsx` (~2000 linhas); efeitos e exercícios animados em `src/components/Efeitos.tsx`, caminho em `Caminho.tsx`, personagens em `PersonagemVivo.tsx`, ícones em `Icones.tsx`.
 
 ## Arquitetura resumida
 
 - **Navegação**: estado `tela` (useState) com renderização condicional — não usa rotas do Next.js
 - **Banco**: Supabase com RLS. Tabelas: `perfis`, `progresso`, `missoes_diarias`
 - **Estado local**: localStorage para etapas (`gq_etapas`) e missões (`gq_missoes`)
-- **Tema**: escuro, azul marinho com dourado. Tokens no objeto `DS` no topo de `page.tsx` e nas variáveis de `globals.css` (manter os dois iguais)
+- **Tema**: claro, fundo branco e cores chapadas, fonte Nunito (versículos em Lora). Não usar o verde nem o mascote do Duolingo, que são marca. Tokens no objeto `DS` no topo de `page.tsx` e nas variáveis de `globals.css` (manter os dois iguais)
 - **Sons**: Web Audio API procedural em `src/lib/sounds.ts` (sem arquivos de áudio)
 - **Pontuação**: Maná — nome de exibição do XP (variável interna continua `xp`). Nível: curva em `manaDoNivel` / `nivelDe` (`src/lib/avatar.ts`), nunca calcular à parte. Talentos = moeda. Lógica em `src/lib/gameEngine.ts`
 
 ## Telas disponíveis (`type Tela`)
 
-`login` → `cadastro` → `criar_personagem` → `home` → `trilhas` → `mapa` → `etapas` → `jogo` → `resultado` → `armadura` → `ranking` → `missoes` → `admin`
+`login`, `cadastro`, `criar_personagem`, `home` (o caminho das lições), `trilhas`, `jogo`, `resultado`, `sem_vidas`, `missoes`, `armadura`, `ranking`, `perfil`, `planos`, `admin`
 
 ## Emails admin
 
@@ -123,12 +123,21 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
+### [2026-12-30] Tema claro e caminho das lições
+
+- `home` é o caminho (`Caminho.tsx`): todos os capítulos da trilha em seções coloridas, cada bola é uma etapa, troféu no fim. As telas `mapa` e `etapas` não existem mais. A trilha escolhida fica em `gq_trilha`
+- Tela `perfil`: avatar, nível, estatísticas, música, Premium, admin e sair. O menu tem Início, Missões, Armadura, Ranking e Perfil
+- `PersonagemVivo` separa cada SVG de `public/personagens` em peças (cópia em `src/lib/personagensSvg.ts`) e aceita os gestos calmo, acena, fala, feliz e triste. Animações no bloco `Personagens vivos` de `globals.css`
+- Na lição o personagem pergunta em um balão e reage. Em `quem_disse` e `personagem_misterio` quem pergunta é o avatar da pessoa, para não entregar a resposta
+- As peças da armadura não dão vantagem no jogo; os textos que prometiam bônus saíram da tela
+
+---
+
 ## Ideias de novas trilhas
 
 - **Discípulos**
 
 ## Pendências / próximos passos conhecidos
 
-- Modo Arena (PvP) referenciado na Couraça da Justiça — não implementado ainda
-- `SlotAnuncio` é placeholder — integração de anúncios não feita
+- Bônus das peças da armadura no jogo: não implementados
 - O texto das reflexões fica só no localStorage (a conclusão da missão do dia já vai para o Supabase)

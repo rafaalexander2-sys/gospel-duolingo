@@ -79,7 +79,6 @@ export interface PecaArmadura {
   nome: string;
   referencia: string;
   descricao: string;
-  bonus: string;
   icone: string;
   condicao: string;
 }
@@ -90,7 +89,6 @@ export const PECAS_ARMADURA: PecaArmadura[] = [
     nome: "Calçados do Evangelho",
     referencia: "Ef 6:15",
     descricao: "Pés calçados com o preparo do evangelho da paz.",
-    bonus: "+10% XP por 24h após desbloquear",
     icone: "🥿",
     condicao: "Complete o 1º capítulo de qualquer trilha",
   },
@@ -99,7 +97,6 @@ export const PECAS_ARMADURA: PecaArmadura[] = [
     nome: "Cinto da Verdade",
     referencia: "Ef 6:14",
     descricao: "Cingidos os lombos com a verdade.",
-    bonus: "Protege a sequência 1 vez por semana",
     icone: "📿",
     condicao: "Mantenha 7 dias de sequência",
   },
@@ -108,7 +105,6 @@ export const PECAS_ARMADURA: PecaArmadura[] = [
     nome: "Escudo da Fé",
     referencia: "Ef 6:16",
     descricao: "Com o qual podereis apagar todos os dardos inflamados do maligno.",
-    bonus: "Absorve 1 erro por capítulo (1x por dia)",
     icone: "🛡️",
     condicao: "Complete o Velho Testamento completo",
   },
@@ -117,7 +113,6 @@ export const PECAS_ARMADURA: PecaArmadura[] = [
     nome: "Espada do Espírito",
     referencia: "Ef 6:17",
     descricao: "A palavra de Deus.",
-    bonus: "Revela 1 dica por capítulo",
     icone: "⚔️",
     condicao: "Complete o Novo Testamento completo",
   },
@@ -126,7 +121,6 @@ export const PECAS_ARMADURA: PecaArmadura[] = [
     nome: "Capacete da Salvação",
     referencia: "Ef 6:17",
     descricao: "Tomai também o capacete da salvação.",
-    bonus: "+1 vida máxima (6 no total)",
     icone: "🪖",
     condicao: "Complete a Jornada de Jesus",
   },
@@ -135,7 +129,6 @@ export const PECAS_ARMADURA: PecaArmadura[] = [
     nome: "Couraça da Justiça",
     referencia: "Ef 6:14",
     descricao: "Tendo vestido a couraça da justiça.",
-    bonus: "Desbloqueia o Modo Arena (PvP)",
     icone: "🔲",
     condicao: "Vista toda a armadura",
   },

@@ -1,7 +1,8 @@
 "use client";
+import { Ico } from "@/components/Icones";
 import { useEffect, useState } from "react";
 
-const CORES = ["#F7B52C", "#69A9FF", "#3DDC97", "#EF5693", "#C0A6FF", "#FF7B84"];
+const CORES = ["#FFC21A", "#2F6BFF", "#2FA864", "#CE3F8A", "#8A5BE8", "#F2495C"];
 
 export function Confete({ quantidade = 46 }: { quantidade?: number }) {
   const [pedacos] = useState(() => Array.from({ length: quantidade }, (_, i) => ({
@@ -53,8 +54,8 @@ export function Estrelas({ ganhas }: { ganhas: number }) {
     <div role="img" aria-label={`${ganhas} de 3 estrelas`} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
       {[0, 1, 2].map(i => (
         <span key={i} style={{ position: "relative", display: "flex", marginBottom: i === 1 ? 10 : 0 }}>
-          <svg width={i === 1 ? 54 : 44} height={i === 1 ? 54 : 44} viewBox="0 0 24 24" style={i < ganhas ? { animation: `estrela .5s cubic-bezier(.34,1.56,.64,1) ${0.3 + i * 0.3}s both`, filter: "drop-shadow(0 3px 0 #B97C0B)" } : undefined}>
-            <path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7-6.3-3.5-6.300 3.500 1.300-7L1.800 9.200l7.100-.9z" fill={i < ganhas ? "#FFC849" : "#1D3058"} stroke={i < ganhas ? "#FFE08A" : "#2A4273"} strokeWidth="1" strokeLinejoin="round" />
+          <svg width={i === 1 ? 54 : 44} height={i === 1 ? 54 : 44} viewBox="0 0 24 24" style={i < ganhas ? { animation: `estrela .5s cubic-bezier(.34,1.56,.64,1) ${0.3 + i * 0.3}s both`, filter: "drop-shadow(0 3px 0 #DB9B00)" } : undefined}>
+            <path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7-6.3-3.5-6.300 3.500 1.300-7L1.800 9.200l7.100-.9z" fill={i < ganhas ? "#FFC849" : "#E3E8F0"} stroke={i < ganhas ? "#FFE08A" : "#C9D1DE"} strokeWidth="1" strokeLinejoin="round" />
           </svg>
         </span>
       ))}
@@ -141,20 +142,19 @@ export function TelaHistoria({ personagem, titulo, falas, onFim, onFechar }: {
     <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center" }}>
       <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "16px 20px 24px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onFechar} aria-label="Sair da história" style={{ background: "none", border: "none", color: "var(--text-2)", fontSize: 20, cursor: "pointer", padding: 4 }}>✕</button>
+          <button onClick={onFechar} aria-label="Sair da história" style={{ background: "none", border: "none", color: "var(--text-2)", cursor: "pointer", padding: 2 }}><Ico nome="errado" size={30} cor="#A5AFC0" /></button>
           <div style={{ flex: 1, display: "flex", gap: 6 }}>
-            {falas.map((_, n) => <span key={n} style={{ flex: 1, height: 6, borderRadius: 9, background: n <= i ? "#F7B52C" : "var(--border-lt)", transition: "background .3s" }} />)}
+            {falas.map((_, n) => <span key={n} style={{ flex: 1, height: 12, borderRadius: 9, background: n <= i ? "#FFC21A" : "#E3E8F0", transition: "background .3s" }} />)}
           </div>
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 26 }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 16 }}>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text-0)", letterSpacing: "-0.02em", textAlign: "center" }}>{titulo}</h1>
-          <div key={i} className="anima-surge" aria-live="polite" style={{ position: "relative", width: "100%", background: "var(--card)", border: "2px solid var(--border)", borderRadius: 22, padding: "20px 22px" }}>
-            <p style={{ fontSize: 18, lineHeight: 1.55, color: "var(--text-0)", textAlign: "center" }}>
+          <div key={i} className="fala fala-cima" aria-live="polite" style={{ width: "100%", flex: "none", padding: "20px 22px" }}>
+            <p style={{ fontSize: 19, lineHeight: 1.5, color: "var(--text-0)", textAlign: "center" }}>
               {falas[i].split(" ").map((palavra, n) => <span key={n} style={{ animation: `aparece .3s ease-out ${0.15 + n * 0.05}s both` }}>{palavra} </span>)}
             </p>
-            <span aria-hidden style={{ position: "absolute", bottom: -11, left: "50%", width: 20, height: 20, background: "var(--card)", borderRight: "2px solid var(--border)", borderBottom: "2px solid var(--border)", transform: "translateX(-50%) rotate(45deg)" }} />
           </div>
-          <div className="anima-flutuar">{personagem}</div>
+          <div key={`fala${i}`} className="quem-grande">{personagem}</div>
         </div>
         <button onClick={() => ultima ? onFim() : setI(i + 1)} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 16 }}>
           {ultima ? "Começar" : "Continuar"}

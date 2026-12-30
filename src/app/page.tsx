@@ -1,7 +1,7 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type { Questao, Capitulo } from "@/types";
-import { TRILHAS, historiaDaEtapa, prepararQuestao, dadosDaEtapa, semPontuacao, type TrilhaId, type CapituloPronto } from "@/data";
+import { TRILHAS, historiaDaEtapa, prepararQuestao, semPontuacao, type TrilhaId, type CapituloPronto } from "@/data";
 import { Confete, Contador, CombinarPares, TelaHistoria, Estouro, Estrelas, Chama } from "@/components/Efeitos";
 import { supabase, supabaseConfigured, Perfil } from "@/lib/supabase";
 import {
@@ -12,6 +12,9 @@ import {
   carregarRanking, carregarTodosPerfis, resetarPerfilAdmin,
   type PerfilRanking, type PerfilAdmin,
 } from "@/lib/gameEngine";
+import { PersonagemVivo, temDesenho, type Gesto } from "@/components/PersonagemVivo";
+import { Caminho } from "@/components/Caminho";
+import { Ico, type NomeIcone } from "@/components/Icones";
 import { AvatarSvg, AvatarRosto, type Humor } from "@/components/Avatar";
 import {
   avatarDoPerfil, nivelDe, manaDoNivel, tituloDoNivel,
@@ -20,27 +23,22 @@ import {
 } from "@/lib/avatar";
 import {
   sfxAcerto, sfxErro, sfxCapituloCompleto, sfxUnlock, sfxEstrela,
-  sfxClick, sfxRevisao, sfxVidaPerdida, startBgm, stopBgm,
-  toggleBgm, isBgmAtivo,
+  sfxClick, sfxRevisao, sfxVidaPerdida, toggleBgm, isBgmAtivo,
 } from "@/lib/sounds";
 
 // ── Design tokens ─────────────────────────────────────────────────
 const DS = {
-  bg: "#0A1730", card: "#132448", white: "#FFFFFF",
-  blue: "#69A9FF", blueDk: "#2563D9", blueLt: "#2F5592", blueTint: "#19335F",
-  sky: "#38BDF8", lav: "#C0A6FF", lavDk: "#7C3AED",
-  gold: "#F7B52C", goldDk: "#C98A10", tinta: "#2A1B00",
-  success: "#3DDC97", successBg: "#113A35", warn: "#F7B52C",
-  error: "#FF7B84", errorBg: "#3D1F33", errorBorda: "#7A3550", errorForte: "#D5394A",
-  t0: "#F4F7FF", t1: "#C8D3EE", t2: "#9AABD2", t3: "#7F91BC",
-  border: "#294070", borderLt: "#1D3058",
-  gradAzul: "linear-gradient(150deg, #2B5FC4 0%, #1B3F8F 55%, #142C66 100%)",
-  shSm: "0 2px 10px rgba(0,0,0,0.22)",
-  shBlue: "0 4px 18px rgba(58,130,246,0.28)",
-  shPurp: "0 4px 18px rgba(124,58,237,0.32)",
+  bg: "#FFFFFF", card: "#FFFFFF", white: "#FFFFFF",
+  blue: "#1F62D8", blueDk: "#2F6BFF", blueLt: "#A9C6FF", blueTint: "#E8F1FF",
+  sky: "#1F62D8", lav: "#6439BD", lavDk: "#7C4DE0", lavTint: "#F2ECFF",
+  gold: "#FFC21A", goldDk: "#9A6200", tinta: "#4A2E00",
+  success: "#1E8A50", successBg: "#DDF6E8", warn: "#FFC21A",
+  error: "#D92F44", errorBg: "#FFE9EB", errorBorda: "#FFA9B3", errorForte: "#D92F44",
+  t0: "#2B3A55", t1: "#4A5874", t2: "#64718C", t3: "#6F7C96",
+  border: "#DEE4EE", borderLt: "#E9EDF4",
 };
 
-type Tela = "login" | "cadastro" | "criar_personagem" | "home" | "trilhas" | "mapa" | "etapas" | "jogo" | "resultado" | "armadura" | "ranking" | "missoes" | "admin" | "planos" | "sem_vidas";
+type Tela = "login" | "cadastro" | "criar_personagem" | "home" | "trilhas" | "perfil" | "jogo" | "resultado" | "armadura" | "ranking" | "missoes" | "admin" | "planos" | "sem_vidas";
 const ID_DEMO = "demo";
 
 function criarPerfilDemo(): Perfil {
@@ -85,9 +83,6 @@ function sub(texto: string, nome: string) {
   return texto.replace(/\{nome\}/g, nome);
 }
 
-// Traz o balão aberto para o meio da tela, longe do menu de baixo
-const rolarAte = (el: HTMLElement | null) => { el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
-
 // ── Personagens ───────────────────────────────────────────────────
 function Personagem({ nome, altura = 80 }: { nome: string; altura?: number }) {
   return <img src={`/personagens/${nome}.svg`} alt="" style={{ height: altura, width: "auto", maxWidth: "none", display: "block" }} />;
@@ -99,14 +94,12 @@ function Icone({ nome, size = 16 }: { nome: string; size?: number }) {
 
 // Personagem bíblico que aparece no lugar do emoji do capítulo
 const PERSONAGEM_DO_CAPITULO: Record<string, string> = {
-  VT_2: "noe", VT_3: "jose", VT_4: "moises", VT_7: "davi", VT_8: "elias", VT_9: "daniel",
-  NT_10: "maria", NT_11: "joao_batista", NT_12: "jesus", NT_14: "pedro", NT_18: "paulo",
-  JESUS_100: "maria", JESUS_102: "pedro", JESUS_103: "jesus",
+  VT_2: "noe", VT_3: "jose", VT_4: "moises", VT_5: "moises", VT_7: "davi", VT_8: "elias", VT_9: "daniel",
+  NT_10: "maria", NT_11: "joao_batista", NT_12: "jesus", NT_13: "jesus", NT_14: "pedro", NT_15: "jesus", NT_16: "jesus", NT_17: "pedro", NT_18: "paulo",
+  JESUS_100: "maria", JESUS_101: "maria", JESUS_102: "pedro", JESUS_103: "jesus", JESUS_104: "jesus", JESUS_105: "jesus", JESUS_106: "jesus",
   HEROIS_201: "jose", HEROIS_202: "sansao", HEROIS_203: "samuel", HEROIS_204: "davi",
   HEROIS_205: "elias", HEROIS_206: "ester", HEROIS_207: "daniel", HEROIS_208: "jonas",
 };
-
-const PERSONAGENS_COM_DESENHO = new Set(["daniel", "davi", "elias", "ester", "jesus", "joao_batista", "jonas", "jose", "maria", "moises", "noe", "paulo", "pedro", "samuel", "sansao"]);
 
 const FRASES_ACERTO = ["Muito bem!", "Isso mesmo!", "Você sabe das coisas!", "Acertou!", "Mandou bem!"];
 const FRASES_ERRO = ["Quase!", "Não foi dessa vez", "Essa enganou muita gente"];
@@ -118,36 +111,21 @@ const VERSICULOS_FINAIS = [
   { texto: "Porque para Deus nada é impossível.", ref: "Lucas 1:37" },
 ];
 
-function RostoCapitulo({ trilha, capitulo, size }: { trilha: Trilha; capitulo: Capitulo; size: number }) {
-  const nome = PERSONAGEM_DO_CAPITULO[`${trilha}_${capitulo.id}`];
-  return nome
-    ? <Personagem nome={nome} altura={size} />
-    : <span style={{ fontSize: Math.round(size * 0.52), lineHeight: 1 }}>{capitulo.icone}</span>;
+const SETA = <Ico nome="voltar" size={26} cor="#8B97AD" />;
+const TOPO: React.CSSProperties = { display: "flex", alignItems: "center", gap: 12 };
+function Topo({ titulo, onVoltar, children }: { titulo: string; onVoltar?: () => void; children?: React.ReactNode }) {
+  return (
+    <div className="status-bar" style={TOPO}>
+      {onVoltar && <button onClick={onVoltar} aria-label="Voltar" style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}>{SETA}</button>}
+      <h1 style={{ fontSize: 20, fontWeight: 900, color: DS.t0 }}>{titulo}</h1>
+      {children && <div style={{ marginLeft: "auto" }}>{children}</div>}
+    </div>
+  );
 }
 
 // O avatar da pessoa, com as peças da armadura que ela já conquistou
 function AvatarDoPerfil({ perfil, altura }: { perfil: Perfil; altura: number }) {
   return <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={altura} />;
-}
-
-// ── Slot de anúncio (placeholder até AdSense aprovado) ────────────
-function SlotAnuncio({ altura = 90, label = "Anúncio" }: { altura?: number; label?: string }) {
-  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_ADSENSE_PUBLISHER_ID) {
-    return (
-      <div style={{ textAlign: "center", padding: "4px 0" }}>
-        {/* TODO: substituir pelo snippet do AdSense quando aprovado */}
-        {/* <ins className="adsbygoogle" style={{display:"block"}} data-ad-client={process.env.NEXT_PUBLIC_ADSENSE_PUBLISHER_ID} data-ad-slot="SLOT_ID" data-ad-format="auto" /> */}
-      </div>
-    );
-  }
-  return (
-    <div style={{
-      height: `${altura}px`, border: `1px dashed ${DS.t2}`,
-      borderRadius: "6px", display: "flex", alignItems: "center",
-      justifyContent: "center", opacity: 0.4, fontSize: "11px",
-      color: DS.t2, fontFamily: "monospace", margin: "4px 0",
-    }}>{label}</div>
-  );
 }
 
 // ── Helpers de questão ────────────────────────────────────────────
@@ -234,22 +212,22 @@ function TelaLogin({ onLogin, onCadastro, onVisitante }: { onLogin: () => Promis
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", alignItems: "center", padding: "20px" }}>
-      <main style={{ width: "100%", maxWidth: "400px" }}>
+    <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", padding: "20px", overflowY: "auto" }}>
+      <main style={{ width: "100%", maxWidth: "400px", margin: "auto 0" }}>
         <div style={{ textAlign: "center", marginBottom: "32px" }}>
-          <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: "10px", marginBottom: "18px" }}>
-            <Personagem nome="davi" altura={64} />
-            <Personagem nome="jesus" altura={104} />
-            <Personagem nome="ester" altura={70} />
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 0, margin: "0 -10px 12px" }}>
+            <PersonagemVivo nome="davi" largura={104} />
+            <PersonagemVivo nome="jesus" largura={138} gesto="acena" />
+            <PersonagemVivo nome="ester" largura={104} />
           </div>
-          <h1 style={{ fontSize: "32px", fontWeight: "800", color: DS.t0, marginTop: "0", letterSpacing: "-0.03em", lineHeight: 1 }}>
-            DISCYPULO
+          <h1 style={{ fontSize: "36px", fontWeight: "900", color: DS.blueDk, marginTop: "0", letterSpacing: "-0.03em", lineHeight: 1 }}>
+            Discypulo
           </h1>
-          <p style={{ color: DS.t2, fontStyle: "italic", fontSize: "14px", marginTop: "6px", fontFamily: "var(--font-verse)" }}>Uma jornada pela Palavra de Deus</p>
+          <p style={{ color: DS.t2, fontSize: "16px", fontWeight: 700, marginTop: "6px" }}>Uma jornada pela Palavra de Deus</p>
         </div>
 
         <div className="card-verbum" style={{ padding: "28px 24px" }}>
-          <h2 style={{ fontSize: "17px", fontWeight: "700", color: DS.t0, marginBottom: "20px", textAlign: "center", letterSpacing: "-0.02em" }}>
+          <h2 style={{ fontSize: "17px", fontWeight: "700", color: DS.t0, marginBottom: "20px", textAlign: "center", letterSpacing: "-0.01em" }}>
             Entrar
           </h2>
 
@@ -259,7 +237,7 @@ function TelaLogin({ onLogin, onCadastro, onVisitante }: { onLogin: () => Promis
             </div>
           )}
 
-          <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>E-MAIL</label>
+          <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>E-mail</label>
           <input
             type="email" value={email} onChange={e => setEmail(e.target.value)}
             placeholder="seu@email.com"
@@ -267,7 +245,7 @@ function TelaLogin({ onLogin, onCadastro, onVisitante }: { onLogin: () => Promis
             style={{ marginBottom: "14px" }}
           />
 
-          <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>SENHA</label>
+          <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>Senha</label>
           <input
             type="password" value={senha} onChange={e => setSenha(e.target.value)}
             onKeyDown={e => e.key === "Enter" && entrar()}
@@ -328,10 +306,10 @@ function TelaCadastro({ onCadastrado, onVoltar }: { onCadastrado: () => Promise<
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", alignItems: "center", padding: "20px" }}>
-      <main style={{ width: "100%", maxWidth: "400px" }}>
+    <div style={{ position: "fixed", inset: 0, background: "var(--bg)", display: "flex", justifyContent: "center", padding: "20px", overflowY: "auto" }}>
+      <main style={{ width: "100%", maxWidth: "400px", margin: "auto 0" }}>
         <div style={{ textAlign: "center", marginBottom: "24px" }}>
-          <h1 style={{ fontSize: "28px", fontWeight: "800", color: DS.t0, letterSpacing: "-0.03em" }}>
+          <h1 style={{ fontSize: "28px", fontWeight: 900, color: DS.t0, letterSpacing: "-0.03em" }}>
             Criar Conta
           </h1>
           <p style={{ fontSize: "14px", color: DS.t2, marginTop: "4px" }}>Comece sua jornada bíblica hoje</p>
@@ -344,9 +322,9 @@ function TelaCadastro({ onCadastrado, onVoltar }: { onCadastrado: () => Promise<
             </div>
           )}
 
-          {([["NOME", "text", "Seu nome na jornada"], ["E-MAIL", "email", "seu@email.com"], ["SENHA", "password", "Mínimo 6 caracteres"]] as const).map(([label, type, placeholder], i) => (
+          {([["Nome", "text", "Seu nome na jornada"], ["E-mail", "email", "seu@email.com"], ["Senha", "password", "Mínimo 6 caracteres"]] as const).map(([label, type, placeholder], i) => (
             <div key={label}>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>{label}</label>
+              <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: DS.t1, marginBottom: "6px", letterSpacing: "0.02em" }}>{label}</label>
               <input
                 type={type}
                 value={[nome, email, senha][i]}
@@ -364,7 +342,7 @@ function TelaCadastro({ onCadastrado, onVoltar }: { onCadastrado: () => Promise<
           </button>
           <button onClick={onVoltar} className="btn-outline"
             style={{ width: "100%", padding: "13px", fontSize: "14px" }}>
-            ← Voltar
+            Voltar
           </button>
         </div>
       </main>
@@ -408,7 +386,7 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
       ))}
     </div>
   );
-  const grade: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px" };
+  const grade: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "10px" };
   const legenda = (texto: string) => <p style={{ fontSize: "13px", fontWeight: 700, color: DS.t1, margin: "18px 0 12px" }}>{texto}</p>;
 
   return (
@@ -417,13 +395,13 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
         <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "14px 16px 6px", minHeight: "52px" }}>
           {onVoltar && (
             <button onClick={onVoltar} aria-label="Voltar" style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "var(--text-2)" }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              {SETA}
             </button>
           )}
-          <h1 style={{ fontSize: "20px", fontWeight: 800, color: DS.t0, letterSpacing: "-0.02em" }}>{onVoltar ? "Seu avatar" : "Crie seu avatar"}</h1>
+          <h1 style={{ fontSize: "20px", fontWeight: 900, color: DS.t0, letterSpacing: "-0.01em" }}>{onVoltar ? "Seu avatar" : "Crie seu avatar"}</h1>
         </div>
 
-        <div style={{ margin: "0 16px", padding: "12px 0 10px", borderRadius: "var(--r-xl)", background: DS.gradAzul, display: "flex", justifyContent: "center", alignItems: "flex-end", flexShrink: 0 }}>
+        <div style={{ margin: "0 16px", padding: "12px 0 10px", borderRadius: "var(--r-xl)", background: DS.blueTint, display: "flex", justifyContent: "center", alignItems: "flex-end", flexShrink: 0 }}>
           <AvatarSvg avatar={avatar} armadura={perfil.armadura} nivel={nivel} altura={210} />
           {avatar.companheiro && <img src={`/companheiros/${avatar.companheiro}.svg`} alt="" style={{ width: 76, height: 76, objectFit: "contain", marginBottom: 4 }} />}
         </div>
@@ -433,14 +411,14 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
             <button key={nome} role="tab" aria-selected={aba === nome} onClick={() => setAba(nome)} style={{
               padding: "9px 14px", borderRadius: "9999px", border: "none", cursor: "pointer", flexShrink: 0,
               fontSize: "13px", fontWeight: 700,
-              background: aba === nome ? DS.t0 : DS.blueTint, color: aba === nome ? DS.bg : DS.t1,
+              background: aba === nome ? DS.blueDk : DS.borderLt, color: aba === nome ? "#FFFFFF" : DS.t1,
             }}>{nome}</button>
           ))}
         </div>
 
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "4px 16px 20px" }}>
           {aba === "Prontos" && (
-            <div style={{ ...grade, gridTemplateColumns: "repeat(4, 1fr)" }}>
+            <div style={{ ...grade, gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
               {AVATARES_PRONTOS.map((a, i) => (
                 <button key={i} className="opcao-avatar" aria-label={`Avatar ${i + 1}`}
                   aria-pressed={a.cabelo === avatar.cabelo && a.corRoupa === avatar.corRoupa && a.pele === avatar.pele && a.corCabelo === avatar.corCabelo}
@@ -466,7 +444,7 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
 
           {aba === "Roupa" && <>
             {cores(CORES_ROUPA, avatar.corRoupa, corRoupa => mudar({ corRoupa }))}
-            <div style={{ ...grade, gridTemplateColumns: "repeat(4, 1fr)", marginTop: "16px" }}>
+            <div style={{ ...grade, gridTemplateColumns: "repeat(4, minmax(0, 1fr))", marginTop: "16px" }}>
               {ROUPAS.map(r => (
                 <button key={r.id} className="opcao-avatar" aria-pressed={avatar.roupa === r.id} onClick={() => mudar({ roupa: r.id })}>
                   {miniatura({ roupa: r.id, detalhes: [] })}{r.nome}
@@ -519,43 +497,35 @@ function TelaCriarPersonagem({ perfil, onConcluir, onVoltar }: {
 }
 
 // ── Tela ARMADURA ─────────────────────────────────────────────────
-function TelaArmadura({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void }) {
+function TelaArmadura({ perfil }: { perfil: Perfil }) {
   const pecasUnlocked = perfil.armadura;
   const totalPecas = Object.values(pecasUnlocked).filter(Boolean).length;
 
   return (
     <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
       {/* Header */}
-      <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-        <button onClick={onVoltar} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "var(--text-2)" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <span style={{ fontSize: "16px", fontWeight: "800", color: DS.t0, letterSpacing: "-0.02em" }}>
-          Armadura de Deus
-        </span>
-        <span style={{ marginLeft: "auto", fontSize: "11px", color: DS.t3 }}>Ef 6:11</span>
-      </div>
+      <Topo titulo="Armadura de Deus"><span className="badge badge-blue">{totalPecas} de 6 peças</span></Topo>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 80px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 120px" }}>
         {/* Personagem + stats */}
         <div className="card-verbum" style={{ padding: "20px", marginBottom: "16px", textAlign: "center" }}>
-          <div style={{ display: "flex", justifyContent: "center" }}><AvatarDoPerfil perfil={perfil} altura={190} /></div>
+          <div style={{ display: "flex", justifyContent: "center" }}><AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={190} humor="calmo" /></div>
           <div style={{ fontSize: "18px", fontWeight: "700", color: DS.t0, marginTop: "8px" }}>{perfil.nome}</div>
           <div style={{ display: "flex", justifyContent: "center", gap: "20px", marginTop: "12px" }}>
             {[
               { icon: <Icone nome="mana" size={24} />, val: perfil.xp.toLocaleString(), label: "Maná" },
               { icon: <Icone nome="talento" size={24} />, val: perfil.talentos, label: "Talentos" },
-              { icon: "🔥", val: perfil.sequencia, label: "Dias" },
+              { icon: <Ico nome="chama" size={24} />, val: perfil.sequencia, label: "Dias" },
             ].map(s => (
               <div key={s.label} style={{ textAlign: "center" }}>
                 <div style={{ fontSize: "18px", height: "26px", display: "flex", justifyContent: "center", alignItems: "center" }}>{s.icon}</div>
                 <div style={{ fontSize: "15px", fontWeight: "700", color: DS.t0 }}>{s.val}</div>
-                <div style={{ fontSize: "11px", color: DS.t2 }}>{s.label}</div>
+                <div style={{ fontSize: "13px", color: DS.t2 }}>{s.label}</div>
               </div>
             ))}
           </div>
           <div style={{ marginTop: "14px" }}>
-            <div style={{ fontSize: "12px", color: DS.t2, marginBottom: "6px" }}>{totalPecas}/6 peças</div>
+            <div style={{ fontSize: "13px", color: DS.t2, marginBottom: "6px" }}>{totalPecas}/6 peças</div>
             <div className="xp-track">
               <div className="xp-fill" style={{ width: `${(totalPecas / 6) * 100}%` }} />
             </div>
@@ -567,7 +537,7 @@ function TelaArmadura({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => vo
           <p style={{ fontStyle: "italic", color: DS.t1, fontSize: "13px", lineHeight: 1.6, fontFamily: "var(--font-verse)" }}>
             "Revesti-vos de toda a armadura de Deus, para que possais estar firmes contra as ciladas do diabo."
           </p>
-          <span style={{ fontSize: "12px", color: DS.blue }}>Efésios 6:11</span>
+          <span style={{ fontSize: "13px", color: DS.blue }}>Efésios 6:11</span>
         </div>
 
         {/* Peças */}
@@ -588,11 +558,11 @@ function TelaArmadura({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => vo
               <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ fontSize: "13px", fontWeight: "700", color: DS.t0 }}>{peca.nome}</span>
-                  <span style={{ fontSize: "11px", color: DS.blue }}>{peca.referencia}</span>
+                  <span style={{ fontSize: "13px", color: DS.blue }}>{peca.referencia}</span>
                 </div>
-                <p style={{ fontSize: "12px", color: DS.t1, marginTop: "4px", lineHeight: 1.4 }}>{peca.descricao}</p>
-                <p style={{ fontSize: "11px", color: desbloqueada ? DS.success : DS.t2, marginTop: "4px", fontWeight: "600" }}>
-                  {desbloqueada ? `✓ ${peca.bonus}` : `🔒 ${peca.condicao}`}
+                <p style={{ fontSize: "13px", color: DS.t1, marginTop: "4px", lineHeight: 1.4 }}>{peca.descricao}</p>
+                <p style={{ fontSize: "13px", color: desbloqueada ? DS.success : DS.t2, marginTop: "4px", fontWeight: "600" }}>
+                  {desbloqueada ? "Conquistada. Seu avatar já está usando." : peca.condicao}
                 </p>
               </div>
             </div>
@@ -600,25 +570,6 @@ function TelaArmadura({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => vo
         })}
       </div>
     </div>
-  );
-}
-
-// ── BGM toggle ────────────────────────────────────────────────────
-function BotaoBgm() {
-  const [ativo, setAtivo] = useState(false);
-  return (
-    <button
-      onClick={() => { const on = toggleBgm(); setAtivo(on); }}
-      title={ativo ? "Pausar música" : "Tocar música"}
-      style={{
-        background: ativo ? DS.blueTint : "transparent",
-        border: `1.5px solid ${ativo ? DS.blueLt : DS.border}`,
-        borderRadius: "50%", width: "30px", height: "30px",
-        cursor: "pointer", fontSize: "14px", display: "flex",
-        alignItems: "center", justifyContent: "center",
-        transition: "all 0.2s",
-      }}
-    >{ativo ? "🎵" : "🔇"}</button>
   );
 }
 
@@ -677,523 +628,129 @@ function getMissaoHoje(): Missao {
   return MISSOES[day % MISSOES.length];
 }
 
-// ── Anel de progresso (5 segmentos ao redor do nó) ───────────────
-function AnelProgresso({ completas, total = 5 }: { completas: number; total?: number }) {
-  const cx = 45, cy = 45, r = 42;
-  const gapDeg = 12, segDeg = 360 / total - gapDeg;
-  const toRad = (d: number) => d * Math.PI / 180;
-  return (
-    <svg width="90" height="90" style={{ position: "absolute", top: "-7px", left: "-7px", pointerEvents: "none" }}>
-      {Array.from({ length: total }, (_, i) => {
-        const s = -90 + i * (segDeg + gapDeg);
-        const e = s + segDeg;
-        const x1 = cx + r * Math.cos(toRad(s)), y1 = cy + r * Math.sin(toRad(s));
-        const x2 = cx + r * Math.cos(toRad(e)), y2 = cy + r * Math.sin(toRad(e));
-        return (
-          <path key={i}
-            d={`M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`}
-            stroke={i < completas ? DS.blue : "rgba(255,255,255,0.2)"}
-            strokeWidth="5.5" fill="none" strokeLinecap="round"
-          />
-        );
-      })}
-    </svg>
-  );
-}
-
 // ── Barra de Nav Global ───────────────────────────────────────────
-function BarraNavGlobal({
-  tela, onHome, onMissoes, onPlanos, onRanking, onArmadura, missaoConcluidaHoje,
-}: {
-  tela: Tela;
-  onHome: () => void;
-  onMissoes: () => void;
-  onPlanos: () => void;
-  onRanking: () => void;
-  onArmadura: () => void;
-  missaoConcluidaHoje: boolean;
-}) {
-  const items = [
-    {
-      id: "home", label: "Início", action: onHome, active: tela === "home", badge: false,
-      icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
-    },
-    {
-      id: "missoes", label: "Missões", action: onMissoes, active: tela === "missoes", badge: !missaoConcluidaHoje,
-      icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
-    },
-    {
-      id: "planos", label: "Premium", action: onPlanos, active: tela === "planos", badge: false,
-      icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
-    },
-    {
-      id: "ranking", label: "Ranking", action: onRanking, active: tela === "ranking", badge: false,
-      icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>,
-    },
-    {
-      id: "armadura", label: "Armadura", action: onArmadura, active: tela === "armadura", badge: false,
-      icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L4 6v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V6l-8-4z"/></svg>,
-    },
-  ];
+const ABAS: { id: Tela; label: string; icone: NomeIcone }[] = [
+  { id: "home", label: "Início", icone: "inicio" },
+  { id: "missoes", label: "Missões", icone: "missoes" },
+  { id: "armadura", label: "Armadura", icone: "armadura" },
+  { id: "ranking", label: "Ranking", icone: "ranking" },
+];
 
+function BarraNavGlobal({ tela, onIr, missaoPendente, perfil }: {
+  tela: Tela; onIr: (t: Tela) => void; missaoPendente: boolean; perfil: Perfil;
+}) {
+  const aba = (id: Tela, label: string, desenho: React.ReactNode, aviso = false) => (
+    <button key={id} className={`tab-item${tela === id ? " tab-active" : ""}`} aria-current={tela === id ? "page" : undefined} onClick={() => { sfxClick(); onIr(id); }}>
+      <span className="tab-item-inner" style={{ position: "relative" }}>
+        {desenho}
+        {aviso && <span style={{ position: "absolute", top: 2, right: 6, width: 13, height: 13, borderRadius: "50%", background: "#F2495C", border: "2.5px solid #fff" }} />}
+      </span>
+      <span className="tab-lbl">{label}</span>
+    </button>
+  );
   return (
     <nav className="tab-bar">
-      {items.map(item => (
-        <button key={item.id} className={`tab-item${item.active ? " tab-active" : ""}`} onClick={item.action}>
-          <div className="tab-item-inner" style={{ color: item.active ? "var(--blue)" : "var(--text-3)", position: "relative" }}>
-            {item.icon}
-            {item.badge && (
-              <span style={{ position: "absolute", top: "-2px", right: "-2px", width: "8px", height: "8px", borderRadius: "50%", background: DS.error, border: "1.5px solid var(--bg)" }} />
-            )}
-          </div>
-          <span className="tab-lbl">{item.label}</span>
-        </button>
-      ))}
+      {ABAS.map(a => aba(a.id, a.label, <Ico nome={a.icone} size={32} />, a.id === "missoes" && missaoPendente))}
+      {aba("perfil", "Perfil", <AvatarRosto avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} size={34} />)}
     </nav>
   );
 }
 
-// ── Tela HOME ─────────────────────────────────────────────────────
-function TelaHome({
-  perfil, vidas, onEscolher, onArmadura, onPersonagem, onRanking, onTrilhas, onMissoes, onSair,
-  missaoConcluidaHoje, onAdmin, onPlanos, visitante, onEntrar, ultimaTrilha, completos,
-}: {
-  perfil: Perfil; vidas: number;
-  ultimaTrilha: Trilha; completos: Set<string>;
-  onEscolher: (t: Trilha) => void;
-  onArmadura: () => void;
-  onPersonagem: () => void;
-  onRanking: () => void;
-  onTrilhas: () => void;
-  onMissoes: () => void;
-  onSair: () => void;
-  missaoConcluidaHoje?: boolean;
-  onAdmin?: () => void;
-  onPlanos: () => void;
-  visitante: boolean;
-  onEntrar: () => void;
+// ── Tela INÍCIO: o caminho das lições ─────────────────────────────
+function TelaHome({ perfil, vidas, trilha, completos, progressoEtapas, visitante, onTrilhas, onEntrar, onEtapa }: {
+  perfil: Perfil; vidas: number; trilha: Trilha; completos: Set<string>; progressoEtapas: Record<string, number>;
+  visitante: boolean; onTrilhas: () => void; onEntrar: () => void; onEtapa: (c: CapituloPronto, etapa: number) => void;
 }) {
-  const proximoCapitulo = TRILHAS[ultimaTrilha].capitulos.find(c => !completos.has(`${ultimaTrilha}_${c.id}`));
-  const pecasTotal = Object.values(perfil.armadura).filter(Boolean).length;
-  const missaoHoje = getMissaoHoje();
-  const nivel = nivelDe(perfil.xp);
-  const companheiro = avatarDoPerfil(perfil).companheiro;
-  const proximoTitulo = TITULOS_NIVEL.find(t => t.nivel > nivel);
-  const manaProximo = manaDoNivel(nivel + 1);
-  const xpPct = 100 * (perfil.xp - manaDoNivel(nivel)) / (manaProximo - manaDoNivel(nivel));
-
+  const contador = (icone: React.ReactNode, valor: number, cor: string, nome: string) => (
+    <span aria-label={`${nome}: ${valor}`} style={{ display: "flex", alignItems: "center", gap: 5, color: cor, fontWeight: 900, fontSize: 16 }}>{icone}{valor.toLocaleString("pt-BR")}</span>
+  );
   return (
-    <div className="tela-scroll">
-      <main style={{ width: "100%", maxWidth: "450px", padding: "0 0 90px" }}>
-        {/* Status bar */}
-        <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          {/* Streak */}
-          <div style={{ display: "flex", alignItems: "center", gap: "4px", background: "#3A2618", border: "1.5px solid #75471F", borderRadius: "9999px", padding: "4px 10px", fontSize: "12px", fontWeight: 800, color: "#FFA45C" }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-            {perfil.sequencia}d
-          </div>
-          {/* Maná */}
-          <div style={{ display: "flex", alignItems: "center", gap: "4px", background: "var(--blue-tint)", border: "1.5px solid var(--blue-lt)", borderRadius: "9999px", padding: "4px 10px", fontSize: "12px", fontWeight: 800, color: "var(--blue)" }}>
-            <Icone nome="mana" size={13} />
-            {perfil.xp.toLocaleString()}
-          </div>
-          {/* Talentos */}
-          <div style={{ display: "flex", alignItems: "center", gap: "4px", background: "#3B2E16", border: "1.5px solid #7A5A1C", borderRadius: "9999px", padding: "4px 10px", fontSize: "12px", fontWeight: 800, color: "#FFCB5C" }}>
-            <Icone nome="talento" size={13} />
-            {perfil.talentos}
-          </div>
-          {/* Lives */}
-          <div style={{ display: "flex", alignItems: "center", gap: "4px", background: DS.errorBg, border: `1.5px solid ${DS.errorBorda}`, borderRadius: "9999px", padding: "4px 10px", fontSize: "12px", fontWeight: 800, color: DS.error }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-            {vidas}
-          </div>
-          <div style={{ marginLeft: "auto", display: "flex", gap: "6px", alignItems: "center" }}>
-            <BotaoBgm />
-            {!visitante && <button onClick={onSair} title="Sair" style={{ background:"none",border:"none",cursor:"pointer",color:DS.t2, padding: "2px" }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M10 12h8M14 8l4 4-4 4"/><path d="M14 5H5v14h9" fill="none"/></svg>
-            </button>}
-          </div>
-        </div>
-
-        <div style={{ padding: "16px 20px 0" }}>
-          {visitante && (
-            <div className="card-verbum" style={{ padding: "12px 16px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "12px" }}>
-              <p style={{ flex: 1, fontSize: "12px", color: DS.t1, lineHeight: 1.5 }}>Você está como visitante. Entre para salvar seu progresso.</p>
-              <button onClick={onEntrar} className="btn-primary" style={{ padding: "10px 14px", fontSize: "13px", flexShrink: 0 }}>Entrar</button>
-            </div>
-          )}
-          {/* Avatar e nível */}
-          <div className="card-hero" style={{ padding: "18px 18px 16px", marginBottom: "16px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-              <button onClick={onPersonagem} aria-label="Personalizar avatar" style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "flex-end", padding: 0, flexShrink: 0 }}>
-                <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivel} altura={168} humor="calmo" />
-                {companheiro && <img src={`/companheiros/${companheiro}.svg`} alt="" style={{ width: 52, height: 52, objectFit: "contain", marginLeft: -22, marginBottom: 4 }} />}
-              </button>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h1 style={{ fontSize: "20px", fontWeight: 800, color: "white", letterSpacing: "-0.02em", lineHeight: 1.2, overflowWrap: "anywhere" }}>{perfil.nome}</h1>
-                <p style={{ fontSize: "14px", fontWeight: 700, color: "#FFD56B", marginTop: "4px" }}>Nível {nivel}</p>
-                <p style={{ fontSize: "13px", color: "rgba(255,255,255,0.85)" }}>{tituloDoNivel(nivel)}</p>
-                <button onClick={onPersonagem} style={{ marginTop: "12px", padding: "9px 14px", borderRadius: "9999px", border: "1.5px solid rgba(255,255,255,0.4)", background: "rgba(255,255,255,0.12)", color: "white", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}>
-                  Personalizar
-                </button>
-              </div>
-            </div>
-            <div style={{ height: "9px", background: "rgba(5,14,36,0.45)", borderRadius: "9999px", overflow: "hidden", marginTop: "12px" }}>
-              <div style={{ height: "100%", borderRadius: "9999px", background: "linear-gradient(90deg, #F7B52C, #FFD56B)", width: `${xpPct}%`, transition: "width 0.4s ease" }} />
-            </div>
-            <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", marginTop: "7px" }}>
-              Faltam {(manaProximo - perfil.xp).toLocaleString("pt-BR")} Maná para o nível {nivel + 1}
-              {proximoTitulo && `. No ${proximoTitulo.nivel} você vira ${proximoTitulo.nome}.`}
-            </p>
-            {pecasTotal > 0 && (
-              <button onClick={onArmadura} style={{ background: "rgba(255,255,255,0.12)", border: "none", cursor: "pointer", marginTop: "12px", borderRadius: "10px", padding: "8px 12px", display: "flex", alignItems: "center", gap: "8px", width: "100%" }}>
-                {PECAS_ARMADURA.filter(p => perfil.armadura[p.id]).map(p => <Icone key={p.id} nome={p.id} size={22} />)}
-                <span style={{ fontSize: "12px", color: "white", fontWeight: 600, marginLeft: "auto" }}>{pecasTotal} de 6 peças</span>
-              </button>
-            )}
-          </div>
-
-          {proximoCapitulo && (
-            <button onClick={() => { sfxClick(); onEscolher(ultimaTrilha); }} className="btn-primary brilha" style={{ width: "100%", padding: "14px 18px", marginBottom: "18px", display: "flex", alignItems: "center", gap: "12px", textAlign: "left" }}>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: "17px", fontWeight: 800 }}>Continuar</span>
-                <span style={{ display: "block", fontSize: "13px", fontWeight: 600 }}>{TRILHAS[ultimaTrilha].titulo}: {proximoCapitulo.titulo}</span>
-              </span>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.500 3.64A1 1 0 0 0 7 4.500Z"/></svg>
-            </button>
-          )}
-
-          {/* Heróis da Fé */}
-          <button onClick={() => { sfxClick(); onEscolher("HEROIS"); }} style={{ width: "100%", border: "none", cursor: "pointer", textAlign: "left", background: "linear-gradient(135deg, #A8480C, #E08A12)", borderRadius: "var(--r-lg)", padding: "16px 20px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "12px", color: "white" }}>
-            <span style={{ flex: 1 }}>
-              <span style={{ display: "block", fontSize: "16px", fontWeight: 800 }}>Heróis da Fé</span>
-              <span style={{ display: "block", fontSize: "13px", lineHeight: 1.45, marginTop: 3 }}>Eles contam a própria história. José, Ester, Daniel e mais cinco.</span>
-            </span>
-            {["ester", "daniel", "sansao"].map(n => <Personagem key={n} nome={n} altura={54} />)}
+    <div style={{ position: "fixed", inset: 0, display: "flex", justifyContent: "center", background: DS.bg }}>
+      <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", minHeight: 0 }}>
+        <div className="status-bar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 16px" }}>
+          <button onClick={() => { sfxClick(); onTrilhas(); }} aria-label={`Trocar trilha. Atual: ${TRILHAS[trilha].titulo}`} style={{ height: 44, width: 52, display: "flex", justifyContent: "center", alignItems: "flex-end", overflow: "hidden", paddingTop: 4, border: `2px solid ${DS.border}`, borderBottomWidth: 4, borderRadius: 13, background: DS.blueTint, cursor: "pointer" }}>
+            <span style={{ alignSelf: "flex-start" }}><Personagem nome={TRILHAS[trilha].rosto} altura={48} /></span>
           </button>
-
-          {/* Bíblia */}
-          <div className="card-verbum" style={{ padding: "16px 20px", marginBottom: "12px" }}>
-            <div style={{ display: "flex", alignItems: "flex-end", gap: "8px", marginBottom: "12px" }}>
-              <span style={{ fontSize: "16px", fontWeight: 800, color: DS.t0, flex: 1, alignSelf: "center" }}>A Bíblia</span>
-              {["noe", "moises", "davi", "maria", "paulo"].map(n => <Personagem key={n} nome={n} altura={42} />)}
-            </div>
-            <p style={{ fontSize: "13px", color: DS.t1, marginBottom: "12px", lineHeight: 1.5 }}>
-              Explore o Velho e o Novo Testamento com quizzes sobre todos os livros sagrados.
-            </p>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button onClick={() => onEscolher("VT")} className="btn-primary"
-                style={{ flex: 1, padding: "11px 8px", fontSize: "13px" }}>
-                Velho Test.
-              </button>
-              <button onClick={() => onEscolher("NT")} className="btn-teal"
-                style={{ flex: 1, padding: "11px 8px", fontSize: "13px" }}>
-                Novo Test.
-              </button>
-            </div>
-          </div>
-
-          {/* Jornada de Jesus */}
-          <div style={{
-            background: "linear-gradient(135deg, #7C4DE0, #4B2A9E)",
-            borderRadius: "var(--r-lg)", padding: "16px 20px", marginBottom: "12px",
-            boxShadow: DS.shPurp, position: "relative", overflow: "hidden",
-            display: "flex", gap: "12px", alignItems: "center",
-          }}>
-            <div style={{ position: "absolute", top: -10, right: -10, width: 80, height: 80, background: "radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
-            <div style={{ flexShrink: 0 }}>
-              <Personagem nome="jesus" altura={92} />
-            </div>
-            <div style={{ flex: 1, position: "relative" }}>
-              <p style={{ fontSize: "14px", fontWeight: "700", color: "white", marginBottom: "4px" }}>Jornada de Jesus</p>
-              <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.7)", marginBottom: "12px", lineHeight: 1.5 }}>
-                Caminhe ao lado de Jesus, do nascimento à ressurreição.
-              </p>
-              <button onClick={() => onEscolher("JESUS")} style={{
-                width: "100%", padding: "11px", fontSize: "13px", fontWeight: 700, cursor: "pointer",
-                background: "rgba(255,255,255,0.2)", border: "1.5px solid rgba(255,255,255,0.4)",
-                borderRadius: "var(--r-md)", color: "white", transition: "all 0.15s",
-              }}>
-                Iniciar Jornada
-              </button>
-            </div>
-          </div>
-
-          {/* Missão do Dia */}
-          <div className="card-verbum" style={{ padding: "13px 16px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "12px" }}>
-            <div style={{ width: "38px", height: "38px", borderRadius: "10px", background: DS.blueTint, border: `1.5px solid ${DS.blueLt}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={DS.blue} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ fontSize: "10px", fontWeight: 700, color: DS.blue, marginBottom: "2px", letterSpacing: "0.05em", textTransform: "uppercase" }}>MISSÃO DE HOJE</p>
-              <p style={{ fontSize: "13px", color: DS.t0, fontWeight: "600", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{missaoHoje.titulo}</p>
-            </div>
-            {missaoConcluidaHoje ? (
-              <span className="badge badge-success">✓ Feita</span>
-            ) : (
-              <button onClick={onMissoes} className="btn-primary" style={{ padding: "7px 12px", fontSize: "12px", flexShrink: 0 }}>
-                Fazer →
-              </button>
-            )}
-          </div>
-
-          {/* Banner Premium */}
-          <button onClick={onPlanos} style={{
-            width: "100%", padding: "12px 16px", borderRadius: "var(--r-lg)", cursor: "pointer",
-            background: "#231D50",
-            border: "1.5px solid #4C3D94",
-            display: "flex", alignItems: "center", gap: "12px",
-            marginBottom: "8px", textAlign: "left",
-            boxShadow: DS.shSm,
-          }}>
-            <span style={{ fontSize: "22px" }}>👑</span>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: "13px", fontWeight: "700", color: DS.lav }}>Discípulo Premium</div>
-              <div style={{ fontSize: "11px", color: DS.t2, marginTop: "2px" }}>Vidas ilimitadas · Sem anúncios · A partir de R$ 7,49/mês</div>
-            </div>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={DS.lav} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
-
-          {onAdmin && (
-            <button onClick={onAdmin} style={{
-              background: "none", border: `1.5px solid ${DS.border}`,
-              borderRadius: "var(--r-md)", padding: "8px 14px",
-              color: DS.t2, fontSize: "12px", fontWeight: 600,
-              cursor: "pointer", width: "100%", marginBottom: "8px",
-            }}>
-              ⚙ Painel Admin
-            </button>
-          )}
+          {contador(<Ico nome={perfil.sequencia > 0 ? "chama" : "chamaApagada"} size={24} />, perfil.sequencia, perfil.sequencia > 0 ? "#B85000" : DS.t2, "Dias seguidos")}
+          {contador(<Icone nome="talento" size={23} />, perfil.talentos, DS.goldDk, "Talentos")}
+          {contador(<Icone nome="mana" size={23} />, perfil.xp, DS.blue, "Maná")}
+          {contador(<Ico nome="vida" size={24} />, vidas, DS.error, "Vidas")}
         </div>
+        <Caminho
+          trilha={trilha} completos={completos} etapasFeitas={progressoEtapas} onEtapa={(c, i) => { sfxClick(); onEtapa(c, i); }}
+          mascote={cap => {
+            const nome = PERSONAGEM_DO_CAPITULO[`${trilha}_${cap.id}`];
+            return nome ? <PersonagemVivo nome={nome} gesto="acena" />
+              : <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={176} humor="calmo" />;
+          }}
+          aviso={visitante && (
+            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 2px 2px" }}>
+              <p style={{ flex: 1, fontSize: 14, fontWeight: 700, color: DS.t1, lineHeight: 1.4 }}>Você está como visitante. Entre para salvar seu progresso.</p>
+              <button onClick={onEntrar} className="btn-outline" style={{ padding: "9px 16px", fontSize: 15, flexShrink: 0 }}>Entrar</button>
+            </div>
+          )}
+        />
       </main>
     </div>
   );
 }
 
-// Personagens que acompanham o caminho no mapa
-const FIGURANTES: Record<Trilha, string[]> = {
-  VT: ["noe", "moises", "davi"], NT: ["joao_batista", "pedro", "paulo"], JESUS: ["maria", "jesus", "pedro"], HEROIS: ["samuel", "ester", "jonas"],
-};
-
-// ── Tela MAPA ─────────────────────────────────────────────────────
-function TelaMapa({
-  trilha, perfil, vidas, progressoCompleto, progressoEtapas,
-  onCapitulo, onVoltar,
-}: {
-  trilha: Trilha; perfil: Perfil; vidas: number;
-  progressoCompleto: Set<string>;
-  progressoEtapas: Record<string, number>;
-  onCapitulo: (c: CapituloPronto) => void;
-  onVoltar: () => void;
+// ── Tela PERFIL ───────────────────────────────────────────────────
+function TelaPerfil({ perfil, visitante, onPersonagem, onPlanos, onSair, onEntrar, onAdmin }: {
+  perfil: Perfil; visitante: boolean; onPersonagem: () => void; onPlanos: () => void;
+  onSair: () => void; onEntrar: () => void; onAdmin?: () => void;
 }) {
-  const { capitulos, titulo } = TRILHAS[trilha];
-  const unitColor = { VT: "blue", NT: "teal", JESUS: "lav", HEROIS: "ouro" }[trilha];
-
-  const primeiroNaoCompleto = capitulos.findIndex((cap) => !progressoCompleto.has(`${trilha}_${cap.id}`));
-  const idxAtual = primeiroNaoCompleto === -1 ? capitulos.length : primeiroNaoCompleto;
-
-  const [tooltipIdx, setTooltipIdx] = useState<number | null>(null);
-
-  // Node offset pattern (Duolingo style winding path)
-  const offsets = [0, 56, 80, 56, 0, -56, -80, -56];
-
-  const unitGrad = {
-    blue: DS.gradAzul,
-    teal: "linear-gradient(135deg, #0D9488, #14B8A6)",
-    lav:  "linear-gradient(135deg, #7C3AED, #8B5CF6)",
-    ouro: "linear-gradient(135deg, #A8480C, #E08A12)",
-  };
-  const unitShadow = {
-    blue: "0 8px 20px -4px rgba(26,127,255,0.35)",
-    teal: "0 8px 20px -4px rgba(20,184,166,0.35)",
-    lav:  "0 8px 20px -4px rgba(139,92,246,0.35)",
-    ouro: "0 8px 20px -4px rgba(224,138,18,0.35)",
-  };
-  // Cor do botão e da borda de baixo, que dá o volume
-  const [corNo, corSombra] = {
-    blue: ["#3B9BFF", "#0D5BC4"], teal: ["#2DD4BF", "#0B7F74"], lav: ["#A487FA", "#6430C9"], ouro: ["#FFB938", "#B86E08"],
-  }[unitColor] as [string, string];
-  const refAtual = useRef<HTMLDivElement>(null);
-  useEffect(() => { refAtual.current?.scrollIntoView({ block: "center" }); }, []);
-
-  const xpTotal = perfil.xp;
-  const totalCompletos = capitulos.filter((c) => progressoCompleto.has(`${trilha}_${c.id}`)).length;
-  const pctTotal = Math.round(totalCompletos / capitulos.length * 100);
-
+  const [musica, setMusica] = useState(isBgmAtivo);
+  const nivel = nivelDe(perfil.xp), companheiro = avatarDoPerfil(perfil).companheiro;
+  const proximo = manaDoNivel(nivel + 1), inicio = manaDoNivel(nivel);
+  const proximoTitulo = TITULOS_NIVEL.find(t => t.nivel > nivel);
+  const linha = (icone: NomeIcone, texto: string, acao: () => void, detalhe?: string) => (
+    <button key={texto} onClick={acao} className="opcao" title={texto} style={{ marginBottom: 10 }}>
+      <Ico nome={icone} size={30} cor="#FFC21A" /><span style={{ flex: 1 }}>{texto}</span>
+      {detalhe && <span style={{ fontSize: 14, fontWeight: 700, color: DS.t2 }}>{detalhe}</span>}
+    </button>
+  );
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
-      {/* Status bar */}
-      <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-        <button onClick={onVoltar} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "var(--text-2)" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        {/* Streak */}
-        <div style={{ display: "flex", alignItems: "center", gap: "5px", background: "#3A2618", border: "1.5px solid #75471F", borderRadius: "9999px", padding: "5px 12px", fontSize: "12px", fontWeight: 800, color: "#FFA45C" }}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          {perfil.sequencia} dias
-        </div>
-        {/* XP */}
-        <div style={{ display: "flex", alignItems: "center", gap: "5px", background: "var(--blue-tint)", border: "1.5px solid var(--blue-lt)", borderRadius: "9999px", padding: "5px 12px", fontSize: "12px", fontWeight: 800, color: "var(--blue)" }}>
-          <Icone nome="mana" size={13} />
-          {xpTotal.toLocaleString()} Maná
-        </div>
-        {/* Lives */}
-        <div style={{ display: "flex", alignItems: "center", gap: "5px", background: DS.errorBg, border: `1.5px solid ${DS.errorBorda}`, borderRadius: "9999px", padding: "5px 12px", fontSize: "12px", fontWeight: 800, color: DS.error, marginLeft: "auto" }}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-          {vidas}
-        </div>
-      </div>
-
-      <div style={{ flex: 1, overflowY: "auto", paddingBottom: "340px" }}>
-        {/* Chapter progress */}
-        <div style={{ padding: "14px 20px 0" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-            <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-2)" }}>Progresso · {titulo}</span>
-            <span style={{ fontSize: "11px", fontWeight: 800, color: "var(--blue)" }}>{pctTotal}%</span>
-          </div>
-          <div className="xp-track"><div className="xp-fill" style={{ width: `${pctTotal}%`, animation: "grow 1.2s cubic-bezier(.34,1.56,.64,1) both" }} /></div>
-        </div>
-
-        {/* Unit band */}
-        <div style={{ padding: "24px 16px 0" }}>
-          {/* Unit header card */}
-          <div style={{
-            background: unitGrad[unitColor as keyof typeof unitGrad],
-            boxShadow: unitShadow[unitColor as keyof typeof unitShadow],
-            borderRadius: "28px", padding: "18px 20px",
-            display: "flex", alignItems: "center", gap: "14px",
-            marginBottom: "62px", position: "relative", overflow: "hidden",
-          }}>
-            <div style={{ position: "absolute", top: 0, right: 0, width: "120px", height: "120px", background: "radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
-            <div style={{ flexShrink: 0 }}>
-              <Personagem nome={TRILHAS[trilha].rosto} altura={62} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.7)", marginBottom: "2px" }}>Trilha</div>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "rgba(255,255,255,0.98)", letterSpacing: "-0.02em" }}>{titulo}</div>
-              <div style={{ fontSize: "12px", fontWeight: 600, color: "rgba(255,255,255,0.8)", marginTop: "2px" }}>{capitulos.length} capítulos, {capitulos.reduce((n, c) => n + c.etapas.length, 0)} etapas</div>
-            </div>
+    <div className="tela-scroll">
+      <main style={{ width: "100%", maxWidth: 450, paddingBottom: 120 }}>
+        <Topo titulo="Perfil" />
+        <div style={{ padding: "16px 18px 0" }}>
+          <div className="card-hero" style={{ padding: "18px 18px 20px", textAlign: "center" }}>
+            <button onClick={onPersonagem} aria-label="Personalizar avatar" style={{ background: "none", border: "none", cursor: "pointer", display: "inline-flex", alignItems: "flex-end" }}>
+              <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivel} altura={190} humor="calmo" />
+              {companheiro && <img src={`/companheiros/${companheiro}.svg`} alt="" style={{ width: 62, height: 62, objectFit: "contain", marginLeft: -22, marginBottom: 4 }} />}
+            </button>
+            <h2 style={{ fontSize: 25, fontWeight: 900, color: DS.t0, overflowWrap: "anywhere", marginTop: 6 }}>{perfil.nome}</h2>
+            <p style={{ fontSize: 16, fontWeight: 900, color: DS.blue }}>Nível {nivel}, {tituloDoNivel(nivel)}</p>
+            <div className="xp-track" style={{ margin: "14px 0 8px", background: "#fff" }}><div className="xp-fill" style={{ width: `${100 * (perfil.xp - inicio) / (proximo - inicio)}%` }} /></div>
+            <p style={{ fontSize: 14, fontWeight: 700, color: DS.t1, lineHeight: 1.45 }}>
+              Faltam {(proximo - perfil.xp).toLocaleString("pt-BR")} Maná para o nível {nivel + 1}
+              {proximoTitulo && <><br />Próximo título, no nível {proximoTitulo.nivel}: {proximoTitulo.nome}</>}
+            </p>
+            <button onClick={onPersonagem} className="btn-primary" style={{ width: "100%", padding: 14, fontSize: 16, marginTop: 16 }}>Personalizar</button>
           </div>
 
-          {/* Nodes */}
-          <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
-            {capitulos.map((_, i) => <span key={`brilho${i}`} aria-hidden className="cintila" style={{ top: i * 118 + 14 + (i * 37) % 70, left: `${(i * 47 + 6) % 92}%`, animationDelay: `${(i * 0.7) % 3}s` }} />)}
-            {capitulos.map((cap, idx) => {
-              const chave = `${trilha}_${cap.id}`;
-              const completo = progressoCompleto.has(chave);
-              const bloqueado = idx > 0 && !progressoCompleto.has(`${trilha}_${capitulos[idx - 1].id}`);
-              const atual = idx === idxAtual;
-              const offset = offsets[idx % 8];
-
-              const feitas = completo ? cap.etapas.length : Math.min(progressoEtapas[chave] ?? 0, cap.etapas.length);
-              const volta = 2 * Math.PI * 41;
-              const figurante = FIGURANTES[trilha][Math.floor(idx / 3) % FIGURANTES[trilha].length];
-
-              return (
-                <div key={cap.id} style={{ display: "flex", alignItems: "center", justifyContent: "center", position: "relative", zIndex: tooltipIdx === idx ? 50 : 1, width: "100%", height: "118px", marginTop: atual && idx > 0 ? 44 : 0 }} ref={atual ? refAtual : undefined}>
-                  {(atual || idx % 3 === 1) && (
-                    <div aria-hidden style={{ position: "absolute", top: 0, left: "50%", transform: `translateX(calc(-50% + ${offset > 0 ? offset - 128 : offset + 128}px))`, opacity: bloqueado ? 0.35 : 1 }}>
-                      {atual ? <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={104} humor="calmo" />
-                        : <div className="anima-flutuar" style={{ animationDelay: `${idx * 0.3}s` }}><Personagem nome={figurante} altura={74} /></div>}
-                    </div>
-                  )}
-                  <div style={{
-                    transform: `translateX(${offset}px)`,
-                    display: "flex", flexDirection: "column", alignItems: "center", gap: "4px",
-                    position: "relative",
-                  }}>
-                    {/* Anel com as etapas feitas */}
-                    {!bloqueado && (
-                      <svg width="92" height="92" aria-hidden style={{ position: "absolute", top: -11, left: "50%", transform: "translateX(-50%) rotate(-90deg)", pointerEvents: "none" }}>
-                        <circle cx="46" cy="46" r="41" fill="none" stroke={DS.borderLt} strokeWidth="6" />
-                        {feitas > 0 && <circle cx="46" cy="46" r="41" fill="none" stroke={DS.gold} strokeWidth="6" strokeLinecap="round" strokeDasharray={volta} strokeDashoffset={volta * (1 - feitas / cap.etapas.length)} />}
-                      </svg>
-                    )}
-                    {atual && <span aria-hidden className="anel-pulso" />}
-                    {atual && tooltipIdx !== idx && (
-                      <div className="anima-flutuar" style={{ position: "absolute", top: -50, left: "50%", marginLeft: -44, width: 88, textAlign: "center", background: DS.t0, color: DS.bg, borderRadius: 10, padding: "7px 0", fontSize: 13, fontWeight: 800, zIndex: 3 }}>
-                        Começar
-                        <span style={{ position: "absolute", bottom: -4, left: "50%", marginLeft: -5, width: 10, height: 10, background: DS.t0, transform: "rotate(45deg)" }} />
-                      </div>
-                    )}
-
-                    <button
-                      disabled={bloqueado}
-                      className="no-mapa"
-                      aria-label={`${cap.titulo}, ${feitas} de ${cap.etapas.length} etapas${bloqueado ? ", bloqueado" : ""}`}
-                      onClick={() => {
-                        sfxClick();
-                        setTooltipIdx(tooltipIdx === idx ? null : idx);
-                      }}
-                      style={{
-                        width: "70px", height: "66px",
-                        borderRadius: "50%",
-                        border: "none",
-                        background: bloqueado ? "#1D3058" : corNo,
-                        boxShadow: `0 7px 0 ${bloqueado ? "#132244" : corSombra}`,
-                        cursor: bloqueado ? "not-allowed" : "pointer",
-                        display: "flex", alignItems: "center", justifyContent: "center",
-                        position: "relative",
-                        transition: "transform 0.08s, box-shadow 0.08s",
-                      }}
-                    >
-                      {bloqueado
-                        ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={DS.t3} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        : <RostoCapitulo trilha={trilha} capitulo={cap} size={46} />
-                      }
-                      {completo && (
-                        <span aria-hidden style={{ position: "absolute", right: -4, bottom: -8, width: 26, height: 26, borderRadius: "50%", background: DS.gold, border: `3px solid ${DS.bg}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={DS.tinta} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13l5 5L20 6" /></svg>
-                        </span>
-                      )}
-                    </button>
-
-                    <span style={{
-                      fontSize: "12px", fontWeight: 700, marginTop: "16px",
-                      color: bloqueado ? "var(--text-3)" : atual ? "var(--blue)" : completo ? "var(--text-1)" : "var(--text-2)",
-                      whiteSpace: "nowrap", letterSpacing: "-0.01em",
-                    }}>{cap.titulo}</span>
-                  </div>
-
-                  {/* Tooltip on active/selected */}
-                  {tooltipIdx === idx && !bloqueado && (
-                    <div ref={rolarAte} style={{
-                      position: "absolute",
-                      top: "112px",
-                      left: "50%",
-                      transform: `translateX(calc(-50% + ${offset}px))`,
-                      zIndex: 20,
-                      animation: "tooltip-in 0.3s cubic-bezier(.34,1.56,.64,1) both",
-                    }}>
-                      <div style={{
-                        background: "var(--card)",
-                        border: "1.5px solid var(--blue-lt)",
-                        borderRadius: "var(--r-xl)",
-                        padding: "14px 18px",
-                        boxShadow: "var(--shadow-lg)",
-                        width: "240px", textAlign: "center",
-                      }}>
-                        <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-0)", marginBottom: "3px" }}>{cap.titulo}</div>
-                        <div style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: 1.45, marginBottom: "10px" }}>{cap.subtitulo}</div>
-                        <div style={{ fontSize: "13px", fontWeight: 700, color: completo ? DS.success : DS.gold, marginBottom: "12px" }}>
-                          {completo ? "Capítulo completo" : `${feitas} de ${cap.etapas.length} etapas`}
-                        </div>
-                        <button
-                          className="btn-primary"
-                          onClick={() => { setTooltipIdx(null); onCapitulo(cap); }}
-                          style={{ width: "100%", padding: "11px", fontSize: "13px" }}
-                        >
-                          {completo ? "Revisar lição" : "Iniciar lição"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, margin: "16px 0 22px" }}>
+            {([
+              [<Ico key="i" nome={perfil.sequencia > 0 ? "chama" : "chamaApagada"} size={30} />, perfil.sequencia, "Dias seguidos"],
+              [<Icone key="i" nome="mana" size={30} />, perfil.xp, "Maná"],
+              [<Icone key="i" nome="talento" size={30} />, perfil.talentos, "Talentos"],
+              [<Ico key="i" nome="taca" size={30} cor="#FFC21A" />, perfil.sequencia_max, "Maior sequência"],
+            ] as const).map(([icone, valor, nome]) => (
+              <div key={nome} className="card-verbum" style={{ padding: "12px 12px", display: "flex", alignItems: "center", gap: 10 }}>
+                {icone}
+                <div><p style={{ fontSize: 19, fontWeight: 900, color: DS.t0, lineHeight: 1.1 }}>{valor.toLocaleString("pt-BR")}</p><p style={{ fontSize: 13, fontWeight: 700, color: DS.t2 }}>{nome}</p></div>
+              </div>
+            ))}
           </div>
+
+          {visitante && <button onClick={onEntrar} className="btn-primary" style={{ width: "100%", padding: 15, fontSize: 16, marginBottom: 18 }}>Entrar ou criar conta</button>}
+          {linha("coroa", "Discípulo Premium", onPlanos, "Em breve")}
+          {linha(musica ? "som" : "semSom", "Música", () => setMusica(toggleBgm()), musica ? "Ligada" : "Desligada")}
+          {onAdmin && linha("ajustes", "Painel Admin", onAdmin)}
+          {!visitante && linha("sair", "Sair", onSair)}
         </div>
-      </div>
+      </main>
     </div>
   );
 }
@@ -1230,101 +787,56 @@ function TelaMissoes({
     }, 400);
   }
 
-  if (concluido) {
-    return (
-      <div style={{ position: "fixed", inset: 0, background: DS.gradAzul, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "24px", zIndex: 100 }}>
-        <div style={{ animation: "missao-float 2.4s ease-in-out infinite", marginBottom: "20px" }}>
-          <div style={{ width: 80, height: 80, borderRadius: "50%", background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+  if (concluido) return (
+    <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", justifyContent: "center", zIndex: 110 }}>
+      <Confete />
+      <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px 104px" }}>
+        <div className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, textAlign: "center" }}>
+          <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivelDe(perfil.xp)} altura={190} humor="feliz" />
+          <h2 style={{ fontSize: 29, fontWeight: 900, color: DS.goldDk }}>Missão concluída!</h2>
+          <p style={{ color: DS.t1, fontSize: 17, fontWeight: 700 }}>{missao.titulo}</p>
+          <div style={{ display: "flex", gap: 18, fontSize: 21, fontWeight: 900 }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 7, color: DS.blue }}><Icone nome="mana" size={26} />+{recompensas.xp} Maná</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 7, color: DS.goldDk }}><Icone nome="talento" size={26} />+{recompensas.talentos} Talentos</span>
           </div>
+          <p style={{ fontFamily: "var(--font-verse)", fontSize: 16, color: DS.t1, lineHeight: 1.6 }}>{missao.versiculo}<br /><span style={{ fontSize: 14, fontWeight: 700, color: DS.t2 }}>{missao.referencia}</span></p>
         </div>
-
-        <h2 style={{
-          animation: "missao-pop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards",
-          fontSize: "26px", fontWeight: "800",
-          color: "white", textAlign: "center", marginBottom: "6px",
-          letterSpacing: "-0.02em",
-        }}>
-          Missão Concluída!
-        </h2>
-        <p style={{ color: "rgba(255,255,255,0.75)", fontSize: "14px", fontStyle: "italic", marginBottom: "28px", textAlign: "center", fontFamily: "var(--font-verse)" }}>
-          {missao.titulo}
-        </p>
-
-        <div style={{
-          background: "rgba(255,255,255,0.15)",
-          border: "1.5px solid rgba(255,255,255,0.4)",
-          backdropFilter: "blur(10px)",
-          borderRadius: "20px",
-          padding: "24px 48px", textAlign: "center", marginBottom: "28px",
-        }}>
-          <div style={{ fontSize: "36px", fontWeight: "800", color: "white" }}>
-            +{recompensas.xp} Maná
-          </div>
-          <div style={{ fontSize: "18px", color: "rgba(255,255,255,0.8)", marginTop: "4px" }}>
-            +{recompensas.talentos} Talentos
-          </div>
-        </div>
-
-        <p style={{ fontSize: "13px", color: "rgba(255,255,255,0.75)", fontStyle: "italic", textAlign: "center", maxWidth: "300px", marginBottom: "32px", lineHeight: 1.7, fontFamily: "var(--font-verse)" }}>
-          &ldquo;{missao.versiculo}&rdquo;
-          <br />
-          <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.55)", fontStyle: "normal", fontFamily: "var(--font-ui)" }}>{missao.referencia}</span>
-        </p>
-
-        <button onClick={onVoltar} style={{
-          padding: "16px 48px", fontSize: "15px", fontWeight: 700, cursor: "pointer",
-          background: DS.gold, color: DS.tinta, border: "none", borderRadius: "var(--r-md)",
-          boxShadow: "0 4px 14px rgba(0,0,0,0.15)", letterSpacing: "-0.01em",
-        }}>
-          Ir para Início ✦
-        </button>
-      </div>
-    );
-  }
+        <button onClick={onVoltar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 17, marginBottom: 5 }}>Continuar</button>
+      </main>
+    </div>
+  );
 
   return (
     <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
       {/* Header */}
-      <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-        <button onClick={onVoltar} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "var(--text-2)" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <span style={{ fontSize: "16px", fontWeight: "800", color: DS.t0, letterSpacing: "-0.02em" }}>Missões Diárias</span>
-        <div style={{ marginLeft: "auto" }}>
-          <span className="badge badge-blue">{missoesCompletas.length} concluídas</span>
-        </div>
-      </div>
+      <Topo titulo="Missões"><span className="badge badge-blue">{missoesCompletas.length} concluídas</span></Topo>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 80px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 120px" }}>
 
         {/* Missão do Dia */}
         <div style={{ marginBottom: "6px" }}>
-          <p style={{ fontSize: "11px", fontWeight: 700, color: DS.blue, letterSpacing: "0.08em", marginBottom: "10px", textTransform: "uppercase" }}>
-            MISSÃO DE HOJE
+          <p style={{ fontSize: "13px", fontWeight: 700, color: DS.blue, marginBottom: "10px" }}>
+            Missão de hoje
           </p>
 
           <div className="card-verbum" style={{
-            border: `2px solid ${DS.blueLt}`,
+            borderColor: DS.blueLt,
             padding: "20px",
             marginBottom: "12px",
             position: "relative",
             overflow: "hidden",
           }}>
-            {/* decorative corner */}
-            <div style={{ position: "absolute", top: 0, right: 0, width: "80px", height: "80px", background: `linear-gradient(225deg, ${DS.blueTint}, transparent)`, borderRadius: "0 16px 0 80px" }} />
-
             {/* XP badge */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "14px" }}>
               <span className="badge badge-blue">
-                +{missao.xp} Maná · +{missao.talentos} Talentos
+                +{missao.xp} Maná e +{missao.talentos} Talentos
               </span>
               {jaConcluidaHoje && (
-                <span className="badge badge-success">✓ Concluída</span>
+                <span className="badge badge-success">Concluída</span>
               )}
             </div>
 
-            <h2 style={{ fontSize: "20px", fontWeight: "800", color: DS.t0, marginBottom: "8px", letterSpacing: "-0.02em" }}>
+            <h2 style={{ fontSize: "20px", fontWeight: 900, color: DS.t0, marginBottom: "8px", letterSpacing: "-0.01em" }}>
               {missao.titulo}
             </h2>
             <p style={{ fontSize: "14px", color: DS.t1, fontWeight: "600", marginBottom: "14px", lineHeight: 1.5 }}>
@@ -1335,7 +847,7 @@ function TelaMissoes({
             <div style={{ height: "1px", background: DS.border, margin: "12px 0" }} />
 
             {/* Devocional */}
-            <p style={{ fontSize: "13px", color: DS.t1, lineHeight: 1.7, marginBottom: "14px" }}>
+            <p style={{ fontSize: "15px", color: DS.t1, lineHeight: 1.7, marginBottom: "14px" }}>
               {missao.devocional}
             </p>
 
@@ -1348,7 +860,7 @@ function TelaMissoes({
               <p style={{ fontStyle: "italic", color: DS.t0, fontSize: "13px", lineHeight: 1.6, marginBottom: "6px", fontFamily: "var(--font-verse)" }}>
                 "{missao.versiculo}"
               </p>
-              <span style={{ fontSize: "11px", color: DS.blue, fontWeight: 700 }}>{missao.referencia}</span>
+              <span style={{ fontSize: "13px", color: DS.blue, fontWeight: 700 }}>{missao.referencia}</span>
             </div>
           </div>
 
@@ -1357,12 +869,12 @@ function TelaMissoes({
             !confirmando ? (
               <button onClick={() => setConfirmando(true)} className="btn-primary"
                 style={{ width: "100%", padding: "15px", fontSize: "14px" }}>
-                Concluir Missão ✦
+                Concluir missão
               </button>
             ) : (
               <div className="card-verbum" style={{ padding: "16px 20px" }}>
-                <p style={{ fontSize: "12px", fontWeight: "700", color: DS.t0, marginBottom: "10px", letterSpacing: "0.03em" }}>
-                  O QUE VOCÊ APRENDEU COM ESSA MISSÃO?
+                <p style={{ fontSize: "13px", fontWeight: "700", color: DS.t0, marginBottom: "10px", letterSpacing: "0.03em" }}>
+                  O que você aprendeu com essa missão?
                 </p>
                 <textarea
                   value={reflexao}
@@ -1381,7 +893,7 @@ function TelaMissoes({
                     disabled={!reflexao.trim() || enviando}
                     className="btn-primary"
                     style={{ flex: 2, padding: "12px", fontSize: "13px", opacity: reflexao.trim() ? 1 : 0.5 }}>
-                    {enviando ? "Salvando..." : "Registrar Reflexão ✦"}
+                    {enviando ? "Salvando..." : "Registrar reflexão"}
                   </button>
                 </div>
               </div>
@@ -1389,10 +901,10 @@ function TelaMissoes({
           ) : (
             /* Reflexão já registrada */
             <div className="card-verbum" style={{ padding: "16px 20px", borderLeft: `4px solid ${DS.success}` }}>
-              <p style={{ fontSize: "11px", fontWeight: "700", color: DS.success, marginBottom: "8px" }}>
-                ✓ SUA REFLEXÃO DE HOJE
+              <p style={{ fontSize: "13px", fontWeight: "700", color: DS.success, marginBottom: "8px" }}>
+                Sua reflexão de hoje
               </p>
-              <p style={{ fontSize: "13px", color: DS.t1, lineHeight: 1.6, fontStyle: "italic", fontFamily: "var(--font-verse)" }}>
+              <p style={{ fontSize: "15px", color: DS.t1, lineHeight: 1.6, fontStyle: "italic", fontFamily: "var(--font-verse)" }}>
                 {jaConcluidaHoje.reflexao ? `"${jaConcluidaHoje.reflexao}"` : "Registrada em outro aparelho."}
               </p>
             </div>
@@ -1404,7 +916,7 @@ function TelaMissoes({
           <div style={{ marginTop: "28px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
               <div style={{ flex: 1, height: "1px", background: DS.border }} />
-              <span style={{ fontSize: "12px", fontWeight: 700, color: DS.t2 }}>Diário de Fé</span>
+              <span style={{ fontSize: "13px", fontWeight: 700, color: DS.t2 }}>Diário de Fé</span>
               <div style={{ flex: 1, height: "1px", background: DS.border }} />
             </div>
 
@@ -1419,10 +931,10 @@ function TelaMissoes({
                       <span style={{ fontSize: "13px", fontWeight: "700", color: DS.t0 }}>{m.titulo}</span>
                       <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                         <span className="badge badge-blue">+{mc.xpGanho} Maná</span>
-                        <span style={{ fontSize: "11px", color: DS.t2 }}>{dataFmt}</span>
+                        <span style={{ fontSize: "13px", color: DS.t2 }}>{dataFmt}</span>
                       </div>
                     </div>
-                    <p style={{ fontSize: "12px", color: DS.t1, lineHeight: 1.5, fontStyle: "italic", fontFamily: "var(--font-verse)" }}>
+                    <p style={{ fontSize: "15px", color: DS.t1, lineHeight: 1.5, fontStyle: "italic", fontFamily: "var(--font-verse)" }}>
                       "{mc.reflexao}"
                     </p>
                   </div>
@@ -1437,98 +949,6 @@ function TelaMissoes({
             Complete a primeira missão para começar seu Diário de Fé.
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-// ── Tela ETAPAS ───────────────────────────────────────────────────
-function TelaEtapas({
-  capitulo, trilha, progressoEtapas, onEtapa, onVoltar,
-}: {
-  capitulo: CapituloPronto; trilha: Trilha; progressoEtapas: number;
-  onEtapa: (idx: number) => void; onVoltar: () => void;
-}) {
-  const { etapas } = capitulo;
-
-  return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
-      <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-        <button onClick={onVoltar} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "var(--text-2)" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <span style={{ fontSize: "16px", fontWeight: "800", color: DS.t0, letterSpacing: "-0.02em" }}>{capitulo.titulo}</span>
-      </div>
-
-      <div style={{ flex: 1, overflowY: "auto", padding: "20px 20px 80px" }}>
-        {/* Capítulo info */}
-        <div style={{ textAlign: "center", marginBottom: "28px" }}>
-          <div style={{ position: "relative", display: "inline-block", width: "76px", height: "76px", marginBottom: "12px" }}>
-            <div style={{
-              width: "76px", height: "76px", borderRadius: "50%",
-              background: DS.gradAzul,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              boxShadow: DS.shBlue,
-            }}><RostoCapitulo trilha={trilha} capitulo={capitulo} size={52} /></div>
-            <AnelProgresso completas={progressoEtapas} total={etapas.length} />
-          </div>
-          <div style={{ fontSize: "20px", fontWeight: "800", color: DS.t0, marginTop: "8px", letterSpacing: "-0.02em" }}>{capitulo.titulo}</div>
-          <div style={{ fontSize: "12px", color: DS.t2, marginTop: "4px" }}>{capitulo.subtitulo}</div>
-          <div style={{ fontSize: "12px", color: DS.blue, marginTop: "8px", fontWeight: "700" }}>
-            {progressoEtapas}/{etapas.length} etapas concluídas
-          </div>
-        </div>
-
-        {/* Lista de etapas */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxWidth: "380px", margin: "0 auto" }}>
-          {etapas.map((etapa, i) => {
-            const completa = i < progressoEtapas;
-            const atual = i === progressoEtapas;
-            const bloqueada = i > progressoEtapas;
-            return (
-              <button className="afunda" key={i} disabled={bloqueada}
-                onClick={() => { sfxClick(); !bloqueada && onEtapa(i); }}
-                style={{
-                  padding: "14px 18px", borderRadius: "var(--r-lg)",
-                  cursor: bloqueada ? "not-allowed" : "pointer",
-                  display: "flex", alignItems: "center", gap: "14px", textAlign: "left",
-                  background: completa ? DS.blueTint : atual ? "linear-gradient(135deg, #3B7DEB, #2154BD)" : DS.card,
-                  border: `2px solid ${completa ? DS.blue : atual ? DS.blue : DS.border}`,
-                  boxShadow: `0 5px 0 ${atual ? "#173B8C" : completa ? "#1B4FA8" : "#132244"}`, marginBottom: 5,
-                  opacity: bloqueada ? 0.45 : 1,
-                  transition: "all 0.15s",
-                  width: "100%",
-                }}>
-                <div style={{
-                  width: "38px", height: "38px", borderRadius: "50%", flexShrink: 0,
-                  background: completa ? DS.blueDk : atual ? "rgba(255,255,255,0.2)" : DS.border,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: "14px", fontWeight: "700",
-                  color: completa ? "white" : atual ? "white" : DS.t2,
-                }}>
-                  {completa ? "✓" : i + 1}
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "13px", fontWeight: "700", color: atual ? "white" : completa ? DS.blue : DS.t0 }}>
-                    Etapa {i + 1}: {dadosDaEtapa(capitulo, i).nome}
-                  </div>
-                  <div style={{ fontSize: "11px", color: atual ? "rgba(255,255,255,0.7)" : DS.t2, marginTop: "2px" }}>
-                    {dadosDaEtapa(capitulo, i).dificuldade}, {etapa.length} questões
-                  </div>
-                </div>
-                {completa && (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={DS.blue} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                )}
-                {bloqueada && (
-                  <svg width="16" height="18" viewBox="0 0 24 24" fill="none" stroke={DS.t3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                )}
-                {atual && (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M5 3l14 9-14 9V3z"/></svg>
-                )}
-              </button>
-            );
-          })}
-        </div>
       </div>
     </div>
   );
@@ -1570,7 +990,6 @@ function TelaQuiz({
   const q = questoes[questaoAtual];
   const opcoes = getOpcoes(q);
   const correta = getCorreta(q);
-  const porToques = q.tipo === "ordenar_eventos" || q.tipo === "montar_versiculo";
   const progressoPct = ((questaoAtual + (confirmada ? 1 : 0)) / questoes.length) * 100;
   const podeVerificar = q.tipo === "ordenar_eventos" ? ordemToque.length === opcoes.length
     : q.tipo === "montar_versiculo" ? ordemToque.length > 0 : selecionada !== null;
@@ -1623,7 +1042,7 @@ function TelaQuiz({
       <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px" }}>
         <div className="anima-surge" style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, textAlign: "center" }}>
           {eu(200, "calmo")}
-          <h2 style={{ fontSize: 24, fontWeight: 800, color: DS.t0, letterSpacing: "-0.02em" }}>Vamos rever o que faltou</h2>
+          <h2 style={{ fontSize: 24, fontWeight: 900, color: DS.t0, letterSpacing: "-0.01em" }}>Vamos rever o que faltou</h2>
           <p style={{ color: DS.t1, fontSize: 16, lineHeight: 1.6 }}>
             {wrongList.length === 1 ? "Uma questão volta agora." : `${wrongList.length} questões voltam agora.`} Aqui você não perde vidas.
           </p>
@@ -1638,41 +1057,9 @@ function TelaQuiz({
     : i === selecionada ? "escolhida" : undefined;
   const escolher = (i: number) => { sfxClick(); setSelecionada(i); };
 
-  function renderEnunciado() {
-    if (q.tipo === "completar_versiculo") {
-      const [antes, depois = ""] = sub(q.versiculo, perfil.nome).split("___");
-      const cor = confirmada ? (selecionada === correta ? DS.success : DS.error) : DS.gold;
-      return (
-        <div className="card-verbum" style={{ padding: "20px", marginBottom: 20 }}>
-          <p style={{ fontSize: 18, color: DS.t0, lineHeight: 1.8, fontFamily: "var(--font-verse)" }}>
-            {antes}
-            <span key={selecionada} className={selecionada !== null ? "anima-surge" : undefined} style={{ display: "inline-block", minWidth: 80, textAlign: "center", borderBottom: `3px solid ${cor}`, padding: "0 8px", fontWeight: 700, color: cor }}>
-              {selecionada !== null ? opcoes[selecionada] : "\u00a0"}
-            </span>
-            {depois}
-          </p>
-          <p style={{ fontSize: 13, color: DS.t2, fontWeight: 700, marginTop: 10 }}>{q.referencia}</p>
-        </div>
-      );
-    }
-    if (q.tipo === "personagem_misterio") return (
-      <div style={{ marginBottom: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-        {q.pistas.slice(0, pistaIdx).map((pista, i) => (
-          <div key={i} className="card-verbum anima-lado" style={{ padding: "13px 16px", display: "flex", gap: 12, alignItems: "center" }}>
-            <span style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, background: DS.gold, color: DS.tinta, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800 }}>{i + 1}</span>
-            <p style={{ fontSize: 16, color: DS.t0, lineHeight: 1.5, flex: 1 }}>{sub(pista, perfil.nome)}</p>
-          </div>
-        ))}
-        {!confirmada && pistaIdx < q.pistas.length && (
-          <button onClick={() => { sfxClick(); setPistaIdx(p => p + 1); }} className="btn-outline" style={{ width: "100%", padding: 11, fontSize: 14, borderStyle: "dashed" }}>Ver outra pista</button>
-        )}
-      </div>
-    );
-    if (q.tipo === "ordenar_eventos" || q.tipo === "combinar_pares")
-      return <p style={{ fontSize: 16, color: DS.t1, lineHeight: 1.5, marginBottom: 16 }}>{q.enunciado}</p>;
+  function renderMontagem() {
     if (q.tipo === "montar_versiculo") return (
-      <div style={{ marginBottom: 24 }}>
-        <p style={{ fontSize: 14, color: DS.t2, fontWeight: 700, marginBottom: 12 }}>{q.referencia}</p>
+      <div>
         <div className={feedback && !feedback.certa ? "anima-tremer" : undefined} style={{ minHeight: 118, borderTop: `2px solid ${DS.border}`, borderBottom: `2px solid ${DS.border}`, padding: "12px 0", display: "flex", flexWrap: "wrap", gap: 8, alignContent: "flex-start" }}>
           {ordemToque.length === 0 && <span style={{ color: DS.t3, fontSize: 15, padding: "10px 4px" }}>Toque nas palavras para montar</span>}
           {ordemToque.map(i => (
@@ -1682,16 +1069,34 @@ function TelaQuiz({
         </div>
       </div>
     );
-    // O personagem fala a pergunta em um balão
+    return null;
+  }
+
+  // O personagem fala a pergunta em um balão e reage à resposta
+  function renderCena() {
     const texto = getEnunciado(q, perfil.nome);
-    const narrador = trilha === "JESUS" ? "jesus" : PERSONAGENS_COM_DESENHO.has(q.personagem) ? q.personagem : null;
+    let fala: React.ReactNode = texto;
+    if (q.tipo === "completar_versiculo") {
+      const [antes, depois = ""] = sub(q.versiculo, perfil.nome).split("___");
+      const cor = confirmada ? (selecionada === correta ? DS.success : DS.error) : DS.blue;
+      fala = <>{antes}<span key={selecionada} className={selecionada !== null ? "anima-surge" : undefined} style={{ display: "inline-block", minWidth: 70, textAlign: "center", borderBottom: `3px solid ${cor}`, padding: "0 6px", fontWeight: 900, color: cor }}>{selecionada !== null ? opcoes[selecionada] : "\u00a0"}</span>{depois}{"\n"}<span style={{ fontSize: 14, color: DS.t2 }}>{q.referencia}</span></>;
+    } else if (q.tipo === "personagem_misterio") {
+      fala = <>
+        {q.pistas.slice(0, pistaIdx).map((pista, i) => <p key={i}>{sub(pista, perfil.nome)}</p>)}
+        {!confirmada && pistaIdx < q.pistas.length && (
+          <button onClick={() => { sfxClick(); setPistaIdx(p => p + 1); }} style={{ background: "none", border: "none", color: DS.blue, fontWeight: 900, fontSize: 16, padding: "10px 0 0", cursor: "pointer" }}>Ver outra pista</button>
+        )}
+      </>;
+    } else if (q.tipo === "ordenar_eventos" || q.tipo === "combinar_pares") fala = q.enunciado;
+    else if (q.tipo === "montar_versiculo") fala = `Você lembra de ${q.referencia}?`;
+    // Quando a resposta é uma pessoa, quem pergunta é o avatar, para o desenho não entregar a resposta
+    const secreto = q.tipo === "personagem_misterio" || q.tipo === "quem_disse";
+    const narrador = secreto ? null : trilha === "JESUS" ? "jesus" : temDesenho(q.personagem) ? q.personagem : null;
+    const gesto: Gesto = feedback ? (feedback.certa ? "feliz" : "triste") : "calmo";
     return (
-      <div style={{ display: "flex", gap: 14, alignItems: "flex-end", marginBottom: 24 }}>
-        <div className="anima-flutuar" style={{ flexShrink: 0 }}>{narrador ? <Personagem nome={narrador} altura={96} /> : eu(120, "calmo")}</div>
-        <div style={{ position: "relative", flex: 1, minWidth: 0, background: DS.card, border: `2px solid ${DS.border}`, borderRadius: 18, padding: "14px 16px", marginBottom: 20 }}>
-          <span aria-hidden style={{ position: "absolute", left: -9, bottom: 20, width: 14, height: 14, background: DS.card, borderLeft: `2px solid ${DS.border}`, borderBottom: `2px solid ${DS.border}`, transform: "rotate(45deg)" }} />
-          <p style={{ fontSize: texto.length > 130 ? 15 : 17, color: DS.t0, lineHeight: 1.5, whiteSpace: "pre-line" }}>{texto}</p>
-        </div>
+      <div className="cena">
+        <div className="cena-quem">{narrador ? <PersonagemVivo nome={narrador} gesto={gesto} /> : eu(136, gesto as Humor)}</div>
+        <div className="fala" style={{ fontSize: texto.length > 130 ? 15 : undefined }}>{fala}</div>
       </div>
     );
   }
@@ -1704,8 +1109,8 @@ function TelaQuiz({
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         {(q.tipo === "fato_fake" ? ["É fato", "É fake"] : ["Verdade", "Mito"]).map((texto, i) => (
           <button key={i} className="opcao" data-estado={estadoDe(i)} disabled={confirmada} onClick={() => escolher(i)}
-            style={{ flexDirection: "column", justifyContent: "center", padding: "22px 10px", fontSize: 17, fontWeight: 800 }}>
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke={i === 0 ? DS.success : DS.error} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            style={{ flexDirection: "column", justifyContent: "center", padding: "22px 10px", fontSize: 17, fontWeight: 900 }}>
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke={i === 0 ? "#2FA864" : "#F2495C"} strokeWidth="4.500" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               {i === 0 ? <path d="M4 13l5 5L20 6" /> : <path d="M6 6l12 12M18 6L6 18" />}
             </svg>
             {texto}
@@ -1756,25 +1161,26 @@ function TelaQuiz({
     <div style={{ position: "fixed", inset: 0, overflow: "hidden", display: "flex", justifyContent: "center", background: DS.bg }}>
       <main style={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", minHeight: 0, position: "relative" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px" }}>
-          <button onClick={() => setSaindo(true)} aria-label="Sair do quiz" style={{ background: "none", border: "none", color: DS.t2, fontSize: 20, cursor: "pointer", lineHeight: 1, padding: 4 }}>✕</button>
+          <button onClick={() => setSaindo(true)} aria-label="Sair do quiz" style={{ background: "none", border: "none", color: DS.t2, fontSize: 20, cursor: "pointer", padding: 2 }}><Ico nome="errado" size={30} cor="#A5AFC0" /></button>
           <div className="barra-quiz" role="progressbar" aria-valuenow={Math.round(progressoPct)} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso da lição"><div style={{ width: `${Math.max(progressoPct, 4)}%` }} /></div>
-          <span key={vidasRestantes} className={vidasRestantes < vidas ? "anima-quebra" : undefined} aria-label={`${vidasRestantes} vidas`} style={{ position: "relative", display: "flex", alignItems: "center", gap: 5, color: DS.error, fontWeight: 800, fontSize: 16 }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          <span key={vidasRestantes} className={vidasRestantes < vidas ? "anima-quebra" : undefined} aria-label={`${vidasRestantes} vidas`} style={{ position: "relative", display: "flex", alignItems: "center", gap: 5, color: DS.error, fontWeight: 900, fontSize: 19 }}>
+            <Ico nome="vida" size={27} />
             {vidasRestantes}
             {vidasRestantes < vidas && <span aria-hidden className="sobe-some" style={{ position: "absolute", right: 0, top: 18, fontSize: 15 }}>-1</span>}
           </span>
         </div>
 
-        <div key={`${phase}${questaoAtual}`} className="anima-lado" style={{ flex: 1, overflowY: "auto", padding: "8px 20px 24px" }}>
+        <div key={`${phase}${questaoAtual}`} className="licao anima-lado">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 26, marginBottom: 4 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: isReview ? DS.gold : DS.t2 }}>{isReview ? "Revisão" : capitulo.titulo}</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: isReview ? DS.goldDk : DS.t2 }}>{isReview ? "Revisão" : capitulo.titulo}</span>
             {combo >= 2
-              ? <span key={combo} className="anima-surge" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 800, color: "#FFB27A", background: "rgba(255,138,42,0.14)", border: "1.5px solid rgba(255,138,42,0.55)", borderRadius: 99, padding: "3px 11px" }}><Chama size={13} />{combo} seguidas{combo >= 4 ? ", em chamas!" : "!"}</span>
+              ? <span key={combo} className="anima-surge" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 900, color: "#B85000", background: "#FFF1E3", borderRadius: 99, padding: "3px 11px" }}><Chama size={13} />{combo} seguidas{combo >= 4 ? ", em chamas!" : "!"}</span>
               : xpGanho > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: DS.blue }}>+{xpGanho} Maná</span>}
           </div>
-          <h2 style={{ fontSize: 23, fontWeight: 800, color: DS.t0, marginBottom: 18, lineHeight: 1.25, letterSpacing: "-0.02em" }}>{getTitulo(q)}</h2>
-          {renderEnunciado()}
-          {renderOpcoes()}
+          <h2 style={{ fontSize: 24, fontWeight: 900, color: DS.t0, marginBottom: 6, lineHeight: 1.2 }}>{getTitulo(q)}</h2>
+          {renderCena()}
+          {renderMontagem()}
+          <div className="respostas">{renderOpcoes()}</div>
         </div>
 
         {feedback ? (
@@ -1782,7 +1188,7 @@ function TelaQuiz({
             {feedback.certa && <span style={{ position: "absolute", left: 35, top: 33 }}><Estouro /></span>}
             <div style={{ display: "flex", gap: 14, alignItems: "flex-end", minHeight: 0, marginBottom: 16 }}>
               <div style={{ flex: 1, minWidth: 0, maxHeight: "100%", overflowY: "auto", alignSelf: "stretch" }}>
-                <p style={{ fontSize: 20, fontWeight: 800, color: corFeedback, marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
+                <p style={{ fontSize: 23, fontWeight: 900, color: corFeedback, marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
                   <span aria-hidden className="anima-surge" style={{ width: 30, height: 30, borderRadius: "50%", background: corFeedback, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={feedback.certa ? DS.successBg : DS.errorBg} strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">{feedback.certa ? <path d="M4 13l5 5L20 6" /> : <path d="M6 6l12 12M18 6L6 18" />}</svg>
                   </span>
@@ -1791,23 +1197,22 @@ function TelaQuiz({
                 {!feedback.certa && q.tipo !== "combinar_pares" && <p style={{ fontSize: 15, fontWeight: 700, color: DS.t0, lineHeight: 1.45, marginBottom: 6 }}>Resposta: {respostaEmTexto(q)}</p>}
                 <p style={{ fontSize: 14, color: DS.t1, lineHeight: 1.5 }}>{q.explicacao}</p>
               </div>
-              {eu(104, feedback.certa ? "feliz" : "triste")}
             </div>
-            <button autoFocus className="afunda" onClick={() => { sfxClick(); proximo(); }} style={{ width: "100%", padding: 16, fontSize: 16, fontWeight: 800, border: "none", borderRadius: 14, cursor: "pointer", flexShrink: 0, boxShadow: "0 5px 0 rgba(0,0,0,0.32)", marginBottom: 5, color: feedback.certa ? "#04302B" : "#3A0710", background: corFeedback }}>
+            <button autoFocus className="afunda" onClick={() => { sfxClick(); proximo(); }} style={{ width: "100%", padding: 16, fontSize: 17, fontWeight: 900, border: "none", borderRadius: 16, cursor: "pointer", flexShrink: 0, boxShadow: `0 5px 0 ${feedback.certa ? "#146B3B" : "#A62235"}`, marginBottom: 5, color: "#FFFFFF", background: corFeedback }}>
               Continuar
             </button>
           </div>
         ) : q.tipo !== "combinar_pares" && (
           <div style={{ padding: "12px 20px 22px", borderTop: `2px solid ${DS.borderLt}` }}>
-            <button onClick={confirmar} disabled={!podeVerificar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 16, opacity: podeVerificar ? 1 : 0.4 }}>Verificar</button>
+            <button onClick={confirmar} disabled={!podeVerificar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 17, marginBottom: 5 }}>Verificar</button>
           </div>
         )}
 
         {saindo && (
-          <div role="dialog" aria-modal="true" aria-label="Sair da lição" style={{ position: "absolute", inset: 0, zIndex: 90, background: "rgba(4,10,24,0.72)", display: "flex", alignItems: "flex-end" }}>
+          <div role="dialog" aria-modal="true" aria-label="Sair da lição" style={{ position: "absolute", inset: 0, zIndex: 90, background: "rgba(34,49,78,0.5)", display: "flex", alignItems: "flex-end" }}>
             <div className="anima-sobe" style={{ width: "100%", background: DS.card, borderRadius: "24px 24px 0 0", padding: "22px 20px 26px", textAlign: "center" }}>
               <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>{eu(120, "triste")}</div>
-              <p style={{ fontSize: 19, fontWeight: 800, color: DS.t0, marginBottom: 6 }}>Já vai embora?</p>
+              <p style={{ fontSize: 19, fontWeight: 900, color: DS.t0, marginBottom: 6 }}>Já vai embora?</p>
               <p style={{ fontSize: 15, color: DS.t1, marginBottom: 20 }}>Se sair agora, o avanço desta etapa se perde.</p>
               <button autoFocus onClick={() => setSaindo(false)} className="btn-primary" style={{ width: "100%", padding: 15, fontSize: 16 }}>Continuar aprendendo</button>
               <button onClick={onFechar} style={{ background: "none", border: "none", color: DS.error, fontSize: 15, fontWeight: 700, padding: "16px 0 0", cursor: "pointer" }}>Sair da lição</button>
@@ -1821,10 +1226,10 @@ function TelaQuiz({
 
 // ── Tela RESULTADO ────────────────────────────────────────────────
 function TelaResultado({
-  capitulo, perfil, nivelAntes, acertos, total, xpGanho, talentosGanho, repetido, novasPecas, streakDias, capituloCompleto,
+  capitulo, narrador, perfil, nivelAntes, acertos, total, xpGanho, talentosGanho, repetido, novasPecas, streakDias, capituloCompleto,
   onReiniciar, onVoltar,
 }: {
-  capitulo: Capitulo; perfil: Perfil; nivelAntes: number; acertos: number; total: number;
+  capitulo: Capitulo; narrador?: string; perfil: Perfil; nivelAntes: number; acertos: number; total: number;
   xpGanho: number; talentosGanho: number; repetido: boolean;
   novasPecas: string[]; streakDias: number; capituloCompleto: boolean;
   onReiniciar: () => void; onVoltar: () => void;
@@ -1848,11 +1253,11 @@ function TelaResultado({
   const ultimo = i === passos.length - 1;
   const eu = (altura: number, humor: Humor) =>
     <AvatarSvg avatar={avatarDoPerfil(perfil)} armadura={perfil.armadura} nivel={nivel} altura={altura} humor={humor} />;
-  const titulo: React.CSSProperties = { fontSize: 28, fontWeight: 800, color: DS.t0, letterSpacing: "-0.02em", lineHeight: 1.2 };
+  const titulo: React.CSSProperties = { fontSize: 30, fontWeight: 900, color: DS.goldDk, lineHeight: 1.2 };
   const caixa = (nome: string, valor: React.ReactNode, cor: string, tinta: string, atraso: number) => (
     <div className="anima-surge" style={{ flex: 1, borderRadius: 16, background: cor, padding: 3, animationDelay: `${atraso}s` }}>
-      <p style={{ fontSize: 12, fontWeight: 800, color: tinta, padding: "5px 0 6px" }}>{nome}</p>
-      <p style={{ background: DS.bg, borderRadius: 13, padding: "14px 4px", fontSize: 21, fontWeight: 800, color: cor }}>{valor}</p>
+      <p style={{ fontSize: 14, fontWeight: 900, color: tinta, padding: "5px 0 6px" }}>{nome}</p>
+      <p style={{ background: DS.bg, borderRadius: 13, padding: "14px 4px", fontSize: 21, fontWeight: 900, color: cor }}>{valor}</p>
     </div>
   );
 
@@ -1860,11 +1265,11 @@ function TelaResultado({
     <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", justifyContent: "center" }}>
       {(passo === "nivel" || (passo === "pontos" && pct >= 60)) && <Confete key={passo} quantidade={perfeito || passo === "nivel" ? 60 : 28} />}
       <main style={{ width: "100%", maxWidth: 450, display: "flex", flexDirection: "column", padding: "24px 20px" }}>
-        <div key={passo} className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, textAlign: "center" }}>
+        <div key={passo} className="anima-surge" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", gap: "clamp(8px, 2.2vh, 18px)", textAlign: "center" }}>
           {passo === "pontos" && <>
             <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
               {pct >= 60 && <span aria-hidden className="raios" />}
-              <div style={{ position: "relative" }}>{eu(180, pct >= 60 ? "feliz" : "calmo")}</div>
+              <div className="quem-grande" style={{ position: "relative" }}>{narrador ? <PersonagemVivo nome={narrador} gesto={pct >= 60 ? "feliz" : "calmo"} largura={230} /> : eu(180, pct >= 60 ? "feliz" : "calmo")}</div>
             </div>
             <Estrelas ganhas={estrelas} />
             <h2 style={titulo}>{perfeito ? "Lição perfeita!" : pct >= 60 ? "Lição completa!" : "Você terminou!"}</h2>
@@ -1876,9 +1281,9 @@ function TelaResultado({
                 : "Você já tinha feito esta etapa. Acerte mais do que antes ou faça uma nova para ganhar mais Maná."}
             </p>
             <div style={{ display: "flex", gap: 10, width: "100%" }}>
-              {caixa("Maná", <Contador ate={xpGanho} prefixo="+" />, DS.blue, "#06204A", 0.1)}
-              {caixa("Acertos", `${acertos}/${total}`, DS.success, "#04302B", 0.2)}
-              {caixa("Talentos", <Contador ate={talentosGanho} prefixo="+" />, DS.gold, DS.tinta, 0.3)}
+              {caixa("Maná", <Contador ate={xpGanho} prefixo="+" />, DS.blueDk, "#FFFFFF", 0.1)}
+              {caixa("Acertos", `${acertos}/${total}`, DS.success, "#FFFFFF", 0.2)}
+              {caixa("Talentos", <Contador ate={talentosGanho} prefixo="+" />, DS.goldDk, "#FFFFFF", 0.3)}
             </div>
             <p style={{ fontFamily: "var(--font-verse)", fontSize: 16, color: DS.t1, lineHeight: 1.6, marginTop: 6 }}>
               {versiculo.texto}<br /><span style={{ fontSize: 13, fontWeight: 700, color: DS.t2 }}>{versiculo.ref}</span>
@@ -1890,7 +1295,7 @@ function TelaResultado({
               <div style={{ position: "relative" }}>{eu(240, "feliz")}</div>
             </div>
             <h2 style={titulo}>Você chegou ao nível {nivel}!</h2>
-            <p style={{ color: DS.gold, fontSize: 17, fontWeight: 700 }}>{tituloDoNivel(nivel)}</p>
+            <p style={{ color: DS.t1, fontSize: 18, fontWeight: 700 }}>{tituloDoNivel(nivel)}</p>
           </>}
           {passo === "armadura" && <>
             {novasPecas.map(id => {
@@ -1903,14 +1308,14 @@ function TelaResultado({
                 </div>
               );
             })}
-            <p style={{ color: DS.gold, fontWeight: 700, fontSize: 15 }}>Nova peça da armadura para o seu avatar</p>
+            <p style={{ color: DS.t1, fontWeight: 700, fontSize: 16 }}>Nova peça da armadura para o seu avatar</p>
           </>}
           {passo === "sequencia" && <>
             <svg className="anima-flutuar" width="130" height="150" viewBox="0 0 52 60" aria-hidden>
               <path d="M27 2C29 14 46 20 46 38A20 20 0 0 1 6 38C6 28 12 24 14 16C18 18 20 21 20 25C25 20 28 12 27 2Z" fill="#FF8A2A"/>
               <path d="M27 26C28 33 36 35 36 44A10 10 0 0 1 16 44C16 38 20 36 21 32C23 33 24 34 24 37C26 34 27 31 27 26Z" fill="#FFD56B"/>
             </svg>
-            <p style={{ fontSize: 64, fontWeight: 800, color: "#FFA45C", lineHeight: 1 }}><Contador ate={streakDias} /></p>
+            <p style={{ fontSize: 64, fontWeight: 900, color: "#E06E00", lineHeight: 1 }}><Contador ate={streakDias} /></p>
             <h2 style={{ ...titulo, fontSize: 22 }}>{streakDias > 1 ? "dias seguidos" : "dia de sequência"}</h2>
             <p style={{ color: DS.t1, fontSize: 16, lineHeight: 1.5 }}>Volte amanhã para não deixar a chama apagar.</p>
           </>}
@@ -1925,45 +1330,30 @@ function TelaResultado({
 }
 
 // ── Tela TRILHAS ──────────────────────────────────────────────────
-function TelaTrilhas({ onEscolher, onVoltar }: { onEscolher: (t: Trilha) => void; onVoltar: () => void }) {
-  const visual: Record<Trilha, [string, string]> = {
-    VT: ["linear-gradient(135deg, #0062E0, #1A7FFF)", "26,127,255"],
-    NT: ["linear-gradient(135deg, #0D9488, #14B8A6)", "20,184,166"],
-    JESUS: ["linear-gradient(135deg, #7C3AED, #8B5CF6)", "139,92,246"],
-    HEROIS: ["linear-gradient(135deg, #A8480C, #E08A12)", "224,138,18"],
-  };
-  const opcoes = (Object.keys(TRILHAS) as Trilha[]).map(trilha => ({
-    trilha, titulo: TRILHAS[trilha].titulo, sub: `${TRILHAS[trilha].sub}. ${TRILHAS[trilha].capitulos.length} capítulos`,
-    grad: visual[trilha][0], shadow: `0 8px 20px -4px rgba(${visual[trilha][1]},0.35)`,
-  }));
+const COR_DA_TRILHA: Record<Trilha, [string, string]> = {
+  VT: ["#2F6BFF", "#1F4FCC"], NT: ["#12908A", "#0B6B66"], JESUS: ["#8A5BE8", "#6439BD"], HEROIS: ["#D9660F", "#A84A05"],
+};
+function TelaTrilhas({ atual, completos, onEscolher, onVoltar }: { atual: Trilha; completos: Set<string>; onEscolher: (t: Trilha) => void; onVoltar: () => void }) {
   return (
     <div className="tela-scroll">
-      <main style={{ width: "100%", maxWidth: "450px", padding: "0 0 80px" }}>
-        <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <button onClick={onVoltar} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "var(--text-2)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          </button>
-          <span style={{ fontSize: "17px", fontWeight: "800", color: DS.t0, letterSpacing: "-0.02em" }}>Escolher Trilha</span>
-        </div>
-        <div style={{ padding: "20px 16px 0" }}>
-          {opcoes.map(o => (
-            <button key={o.trilha} onClick={() => { sfxClick(); onEscolher(o.trilha); }}
-              style={{ width: "100%", background: "none", border: "none", cursor: "pointer", padding: "0", marginBottom: "14px" }}>
-              <div style={{
-                background: o.grad, borderRadius: "28px", padding: "20px 22px",
-                textAlign: "left", boxShadow: o.shadow, transition: "transform 0.15s",
-                display: "flex", alignItems: "center", gap: "16px", position: "relative", overflow: "hidden",
-              }}>
-                <div style={{ position: "absolute", top: 0, right: 0, width: 100, height: 100, background: "radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
-                <div style={{ flexShrink: 0 }}><Personagem nome={TRILHAS[o.trilha].rosto} altura={76} /></div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "16px", fontWeight: "800", color: "white", marginBottom: "4px", letterSpacing: "-0.02em" }}>{o.titulo}</div>
-                  <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.7)" }}>{o.sub}</div>
-                </div>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </div>
-            </button>
-          ))}
+      <main style={{ width: "100%", maxWidth: 450, paddingBottom: 120 }}>
+        <Topo titulo="Escolha sua trilha" onVoltar={onVoltar} />
+        <div style={{ padding: "18px 18px 0" }}>
+          {(Object.keys(TRILHAS) as Trilha[]).map(t => {
+            const { titulo, sub: resumo, rosto, capitulos } = TRILHAS[t], [cor, sombra] = COR_DA_TRILHA[t];
+            const feitos = capitulos.filter(c => completos.has(`${t}_${c.id}`)).length;
+            return (
+              <button key={t} className="afunda" onClick={() => { sfxClick(); onEscolher(t); }} style={{ width: "100%", marginBottom: 20, padding: "10px 18px 14px 4px", border: "none", borderRadius: 20, cursor: "pointer", background: cor, boxShadow: `0 6px 0 ${sombra}`, color: "#fff", display: "flex", alignItems: "center", gap: 6, textAlign: "left" }}>
+                <PersonagemVivo nome={rosto} largura={112} />
+                <span style={{ flex: 1 }}>
+                  <span style={{ display: "block", fontSize: 20, fontWeight: 900, lineHeight: 1.2 }}>{titulo}</span>
+                  <span style={{ display: "block", fontSize: 14, fontWeight: 700, margin: "3px 0 10px", lineHeight: 1.35 }}>{t === atual ? "Você está aqui" : resumo}</span>
+                  <span style={{ display: "block", height: 12, borderRadius: 9, background: "rgba(255,255,255,.3)" }}><span style={{ display: "block", height: "100%", width: `${100 * feitos / capitulos.length}%`, borderRadius: 9, background: "#FFC21A" }} /></span>
+                  <span style={{ display: "block", fontSize: 13, fontWeight: 900, marginTop: 5 }}>{feitos} de {capitulos.length} capítulos</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </main>
     </div>
@@ -1971,7 +1361,7 @@ function TelaTrilhas({ onEscolher, onVoltar }: { onEscolher: (t: Trilha) => void
 }
 
 // ── Tela RANKING ──────────────────────────────────────────────────
-function TelaRanking({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void }) {
+function TelaRanking({ perfil }: { perfil: Perfil }) {
   const [jogadores, setJogadores] = useState<PerfilRanking[]>([]);
   const [carregando, setCarregando] = useState(true);
 
@@ -1985,31 +1375,21 @@ function TelaRanking({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => voi
   const posicao = jogadores.findIndex(j => j.id === perfil.id) + 1;
 
   const medalha = (pos: number) =>
-    pos === 1 ? `linear-gradient(145deg, #ffd700, #b8860b)`
-    : pos === 2 ? `linear-gradient(145deg, #c0c0c0, #808080)`
-    : pos === 3 ? `linear-gradient(145deg, #cd7f32, #8b4513)`
-    : `linear-gradient(145deg, ${DS.border}, #3A5389)`;
+    pos === 1 ? "#DB9B00"
+    : pos === 2 ? "#7F8CA3"
+    : pos === 3 ? "#B0652A"
+    : "#64718C";
 
   return (
     <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--bg)" }}>
-      <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-        <button onClick={onVoltar} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "var(--text-2)" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <span style={{ fontSize: "17px", fontWeight: "800", color: DS.t0, letterSpacing: "-0.02em" }}>
-          Ranking
-        </span>
-        <span style={{ marginLeft: "auto" }}>
-          <span className="badge badge-gray">{carregando ? "Carregando..." : `${jogadores.length} jogadores`}</span>
-        </span>
-      </div>
+      <Topo titulo="Ranking"><span className="badge badge-gray">{carregando ? "Carregando..." : `${jogadores.length} jogadores`}</span></Topo>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 80px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 120px" }}>
         {/* Posição do usuário */}
-        <div className="card-verbum" style={{ padding: "16px 20px", marginBottom: "20px", textAlign: "center", border: `1.5px solid ${DS.blueLt}`, boxShadow: DS.shBlue }}>
+        <div className="card-verbum" style={{ padding: "16px 20px", marginBottom: "20px", textAlign: "center", borderColor: DS.blueLt, background: DS.blueTint }}>
           <div style={{ display: "flex", justifyContent: "center" }}><AvatarDoPerfil perfil={perfil} altura={120} /></div>
           <div style={{ fontSize: "16px", fontWeight: "700", color: DS.t0, marginTop: "8px" }}>{perfil.nome}</div>
-          <div style={{ fontSize: "12px", color: DS.t2, marginTop: "4px" }}>
+          <div style={{ fontSize: "13px", color: DS.t2, marginTop: "4px" }}>
             {!carregando && posicao > 0 ? `${posicao}º lugar` : carregando ? "Calculando posição..." : "Faça um quiz para entrar no ranking!"}
           </div>
           <div style={{ fontSize: "14px", fontWeight: 700, color: DS.blue, marginTop: "6px" }}>{perfil.xp.toLocaleString()} Maná</div>
@@ -2031,7 +1411,7 @@ function TelaRanking({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => voi
               return (
                 <div key={j.id} className="card-verbum" style={{
                   padding: "14px 16px", display: "flex", alignItems: "center", gap: "12px",
-                  border: ehVoce ? `1.5px solid ${DS.blue}` : undefined,
+                  borderColor: ehVoce ? DS.blueLt : undefined,
                   background: ehVoce ? DS.blueTint : undefined,
                 }}>
                   <div style={{
@@ -2045,10 +1425,10 @@ function TelaRanking({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => voi
                   <AvatarRosto avatar={avatarDoPerfil(j)} size={40} />
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: "13px", fontWeight: "700", color: DS.t0 }}>{j.nome}</div>
-                    <div style={{ fontSize: "12px", color: DS.blue, marginTop: "2px" }}>{j.xp.toLocaleString()} Maná</div>
+                    <div style={{ fontSize: "13px", color: DS.blue, marginTop: "2px" }}>{j.xp.toLocaleString()} Maná</div>
                   </div>
                   {j.sequencia > 0 && (
-                    <span style={{ fontSize: "11px", color: "#FFA45C", fontWeight: 700 }}>🔥 {j.sequencia}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 14, color: "#B85000", fontWeight: 900 }}><Ico nome="chama" size={18} />{j.sequencia}</span>
                   )}
                   {ehVoce && <span className="badge badge-blue">Você</span>}
                 </div>
@@ -2066,28 +1446,26 @@ function TelaPlanos({ onVoltar }: { onVoltar: () => void }) {
   const [plano, setPlano] = useState<"anual" | "mensal">("anual");
 
   const features = [
-    { icon: "♥", text: "Vidas ilimitadas, jogue sem parar" },
-    { icon: "✗", text: "Sem anúncios" },
-    { icon: "✦", text: "+50% Maná em todos os quiz" },
-    { icon: "⚜", text: "Badge exclusivo no Ranking" },
-    { icon: "📖", text: "Acesso antecipado a novos conteúdos" },
-  ];
+    { icon: "vida", text: "Vidas ilimitadas, jogue sem parar" },
+    { icon: "certo", text: "Sem anúncios" },
+    { icon: "estrela", text: "50% a mais de Maná nas lições" },
+    { icon: "ranking", text: "Selo exclusivo no ranking" },
+    { icon: "missoes", text: "Acesso antecipado a novos conteúdos" },
+  ] as const;
 
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "linear-gradient(160deg, #1D1A4A, #0A1730)" }}>
-      <div style={{ padding: "14px 20px", display: "flex", alignItems: "center" }}>
+    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: DS.bg }}>
+      <div style={{ padding: "14px 16px 0", display: "flex", alignItems: "center" }}>
         <button onClick={onVoltar} style={{ background: "none", border: "none", color: DS.t1, fontSize: "20px", cursor: "pointer", padding: "4px 8px", display: "flex", alignItems: "center" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          {SETA}
         </button>
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "0 20px 80px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "0 20px 120px" }}>
         {/* Hero */}
         <div style={{ textAlign: "center", paddingBottom: "28px" }}>
-          <div style={{ width: "72px", height: "72px", borderRadius: "50%", background: "linear-gradient(135deg, #A78BFA, #7C3AED)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", boxShadow: DS.shPurp }}>
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          </div>
-          <h1 style={{ fontFamily: "var(--font-ui)", fontSize: "24px", fontWeight: "800", color: DS.lav, marginBottom: "6px" }}>
+          <div style={{ display: "flex", justifyContent: "center" }}><PersonagemVivo nome="ester" gesto="acena" largura={190} /></div>
+          <h1 style={{ fontFamily: "var(--font-ui)", fontSize: "24px", fontWeight: 900, color: DS.lav, marginBottom: "6px" }}>
             Discípulo Premium
           </h1>
           <p style={{ color: DS.t2, fontSize: "14px" }}>Sua jornada bíblica sem limites</p>
@@ -2099,61 +1477,59 @@ function TelaPlanos({ onVoltar }: { onVoltar: () => void }) {
           <button onClick={() => setPlano("anual")} style={{
             flex: 1, padding: "16px 10px", borderRadius: "16px", cursor: "pointer", textAlign: "center",
             border: plano === "anual" ? `2px solid ${DS.lavDk}` : `2px solid ${DS.border}`,
-            background: plano === "anual" ? "linear-gradient(145deg, rgba(124,58,237,0.38), rgba(124,58,237,0.18))" : DS.card,
-            position: "relative", overflow: "hidden",
-            boxShadow: plano === "anual" ? DS.shPurp : DS.shSm,
+            background: plano === "anual" ? DS.lavTint : DS.card,
+            position: "relative"
           }}>
             {plano === "anual" && (
-              <div style={{ position: "absolute", top: 0, right: 0, background: DS.lavDk, color: DS.white, fontSize: "9px", fontWeight: "700", padding: "3px 8px", borderRadius: "0 14px 0 8px" }}>
-                MELHOR VALOR
+              <div style={{ position: "absolute", top: -13, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", background: DS.lavDk, color: DS.white, fontSize: "13px", fontWeight: "700", padding: "3px 12px", borderRadius: 99 }}>
+                Melhor valor
               </div>
             )}
-            <div style={{ fontSize: "10px", fontWeight: "700", color: DS.lav, marginBottom: "6px", letterSpacing: "1.5px" }}>ANUAL</div>
-            <div style={{ fontSize: "22px", fontWeight: "800", color: DS.lav }}>R$ 89,90</div>
-            <div style={{ fontSize: "11px", color: DS.t2, marginTop: "2px" }}>por ano</div>
-            <div style={{ fontSize: "11px", color: DS.t2, marginTop: "1px" }}>≈ R$ 7,49/mês</div>
-            <div style={{ fontSize: "10px", color: DS.success, marginTop: "6px", fontWeight: "700" }}>50% de desconto</div>
+            <div style={{ fontSize: "13px", fontWeight: "700", color: DS.lav, marginBottom: "6px" }}>Anual</div>
+            <div style={{ fontSize: "22px", fontWeight: 900, color: DS.lav }}>R$ 89,90</div>
+            <div style={{ fontSize: "13px", color: DS.t2, marginTop: "2px" }}>por ano</div>
+            <div style={{ fontSize: "13px", color: DS.t2, marginTop: "1px" }}>R$ 7,49 por mês</div>
+            <div style={{ fontSize: "13px", color: DS.success, marginTop: "6px", fontWeight: "700" }}>50% de desconto</div>
           </button>
 
           {/* Mensal */}
           <button onClick={() => setPlano("mensal")} style={{
             flex: 1, padding: "16px 10px", borderRadius: "16px", cursor: "pointer", textAlign: "center",
             border: plano === "mensal" ? `2px solid ${DS.lavDk}` : `2px solid ${DS.border}`,
-            background: plano === "mensal" ? "linear-gradient(145deg, rgba(124,58,237,0.38), rgba(124,58,237,0.18))" : DS.card,
-            boxShadow: plano === "mensal" ? DS.shPurp : DS.shSm,
+            background: plano === "mensal" ? DS.lavTint : DS.card
           }}>
-            <div style={{ fontSize: "10px", fontWeight: "700", color: DS.lav, marginBottom: "6px", letterSpacing: "1.5px" }}>MENSAL</div>
-            <div style={{ fontSize: "22px", fontWeight: "800", color: DS.lav }}>R$ 14,90</div>
-            <div style={{ fontSize: "11px", color: DS.t2, marginTop: "2px" }}>por mês</div>
+            <div style={{ fontSize: "13px", fontWeight: "700", color: DS.lav, marginBottom: "6px" }}>Mensal</div>
+            <div style={{ fontSize: "22px", fontWeight: 900, color: DS.lav }}>R$ 14,90</div>
+            <div style={{ fontSize: "13px", color: DS.t2, marginTop: "2px" }}>por mês</div>
           </button>
         </div>
 
         {/* CTA */}
-        <div style={{ background: "rgba(124,58,237,0.18)", border: "1px solid rgba(124,58,237,0.5)", borderRadius: "14px", padding: "16px", marginBottom: "16px", textAlign: "center" }}>
-          <p style={{ fontSize: "16px", fontWeight: "800", color: DS.lav, marginBottom: "4px" }}>Em breve</p>
+        <div style={{ background: DS.lavTint, border: "2px solid #D3C0FA", borderRadius: "14px", padding: "16px", marginBottom: "16px", textAlign: "center" }}>
+          <p style={{ fontSize: "16px", fontWeight: 900, color: DS.lav, marginBottom: "4px" }}>Em breve</p>
           <p style={{ fontSize: "14px", color: DS.t1, lineHeight: 1.5 }}>A assinatura ainda não está aberta. Por enquanto, tudo é grátis.</p>
         </div>
 
         {/* Features */}
-        <div style={{ background: DS.card, borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: DS.shSm }}>
-          <div style={{ fontSize: "10px", fontWeight: "700", color: DS.lav, letterSpacing: "1.5px", marginBottom: "12px", textAlign: "center" }}>O QUE VAI INCLUIR</div>
+        <div style={{ background: DS.card, border: `2px solid ${DS.border}`, borderRadius: "16px", padding: "16px", marginBottom: "14px"}}>
+          <div style={{ fontSize: "13px", fontWeight: "700", color: DS.lav, marginBottom: "12px", textAlign: "center" }}>O que vai incluir</div>
           {features.map((f, i) => (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: "14px", padding: "10px 0", borderBottom: i < features.length - 1 ? `1px solid ${DS.borderLt}` : "none" }}>
-              <span style={{ fontSize: "15px", width: "22px", textAlign: "center", color: DS.lav }}>{f.icon}</span>
-              <span style={{ fontSize: "13px", color: DS.t1, lineHeight: 1.4 }}>{f.text}</span>
+              <Ico nome={f.icon} size={26} cor="#7C4DE0" />
+              <span style={{ fontSize: "15px", color: DS.t1, lineHeight: 1.4 }}>{f.text}</span>
             </div>
           ))}
         </div>
 
         {/* Plano gratuito */}
         <div style={{ background: DS.borderLt, borderRadius: "12px", padding: "14px 16px", marginBottom: "16px" }}>
-          <p style={{ fontSize: "10px", fontWeight: "700", color: DS.t3, marginBottom: "8px", letterSpacing: "1px" }}>PLANO GRATUITO INCLUI</p>
-          <p style={{ fontSize: "12px", color: DS.t2, lineHeight: 1.7 }}>
-            Acesso a todos os quizzes · 5 vidas (recarga 30 min) · Ranking público
+          <p style={{ fontSize: "13px", fontWeight: "700", color: DS.t3, marginBottom: "8px" }}>O plano gratuito inclui</p>
+          <p style={{ fontSize: "13px", color: DS.t2, lineHeight: 1.7 }}>
+            Todas as lições, 5 vidas com recarga a cada 30 minutos e ranking público
           </p>
         </div>
 
-        <p style={{ textAlign: "center", fontSize: "11px", color: DS.t3 }}>Cancele quando quiser</p>
+        <p style={{ textAlign: "center", fontSize: "13px", color: DS.t3 }}>Cancele quando quiser</p>
       </div>
     </div>
   );
@@ -2166,25 +1542,15 @@ function TelaSemVidas({ minutosProxima, onVoltar, onPremium }: {
   onPremium: () => void;
 }) {
   return (
-    <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px 24px 90px" }}>
-      <div className="card-verbum" style={{ width: "100%", maxWidth: "340px", padding: "32px 24px", textAlign: "center" }}>
-        {/* Heart icon */}
-        <div style={{ display: "flex", justifyContent: "center", gap: "6px", marginBottom: "24px" }}>
-          {[0,1,2,3,4].map(i => (
-            <svg key={i} width="24" height="24" viewBox="0 0 24 24" fill={DS.error} opacity={0.25} stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-          ))}
-        </div>
-
-        <div style={{ width: "64px", height: "64px", borderRadius: "50%", background: DS.errorBg, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
-          <svg width="32" height="32" viewBox="0 0 24 24" fill={DS.error} stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-        </div>
-
-        <h2 style={{ fontSize: "20px", fontWeight: "800", color: DS.t0, marginBottom: "8px" }}>
+    <div style={{ position: "fixed", inset: 0, background: DS.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "16px 20px 90px", overflowY: "auto" }}>
+      <div style={{ width: "100%", maxWidth: "380px", margin: "auto 0", textAlign: "center" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><PersonagemVivo nome="jonas" gesto="triste" largura={170} /></div>
+        <h2 style={{ fontSize: "26px", fontWeight: "900", color: DS.t0, marginBottom: "8px" }}>
           Suas vidas acabaram
         </h2>
         <p style={{ fontSize: "13px", color: DS.t2, fontStyle: "italic", marginBottom: "28px", lineHeight: 1.7 }}>
           &ldquo;Esperai no Senhor, tende bom ânimo e Ele fortalecerá o vosso coração.&rdquo;
-          <br /><span style={{ fontSize: "11px", fontStyle: "normal", color: DS.t3 }}>Salmos 27:14</span>
+          <br /><span style={{ fontSize: "13px", fontStyle: "normal", color: DS.t3 }}>Salmos 27:14</span>
         </p>
 
         {/* Opção esperar */}
@@ -2192,36 +1558,21 @@ function TelaSemVidas({ minutosProxima, onVoltar, onPremium }: {
           width: "100%", padding: "14px 20px", marginBottom: "12px",
           display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px",
         }}>
-          <span>⏱ Esperar recarga gratuita</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 10 }}><Ico nome="relogio" size={26} />Próxima vida</span>
           <span style={{ color: DS.t2, fontWeight: "400" }}>{minutosProxima} min</span>
         </button>
 
-        {/* Upsell Premium */}
-        <button onClick={onPremium} style={{
-          width: "100%", padding: "16px 20px", borderRadius: "14px", marginBottom: "20px",
-          background: "linear-gradient(135deg, #A78BFA, #7C3AED)",
-          border: "none", cursor: "pointer", textAlign: "left",
-          boxShadow: DS.shPurp,
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="white" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span style={{ fontSize: "14px", fontWeight: "700", color: DS.white }}>Discípulo Premium</span>
-          </div>
-          <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", margin: 0, paddingLeft: "28px", lineHeight: 1.5 }}>
-            Vidas ilimitadas · Sem anúncios · A partir de R$ 7,49/mês
-          </p>
+        <button onClick={onPremium} className="opcao" style={{ marginBottom: 18 }}>
+          <Ico nome="coroa" size={28} cor="#FFC21A" /><span style={{ flex: 1 }}>Discípulo Premium</span><span style={{ fontSize: 14, color: DS.t2 }}>Em breve</span>
         </button>
-
-        <button onClick={onVoltar} style={{ background: "none", border: "none", color: DS.t3, fontSize: "13px", cursor: "pointer", padding: "8px" }}>
-          ← Voltar ao Mapa
-        </button>
+        <button onClick={onVoltar} className="btn-primary" style={{ width: "100%", padding: 16, fontSize: 17 }}>Voltar ao início</button>
       </div>
     </div>
   );
 }
 
 // ── Tela ADMIN ────────────────────────────────────────────────────
-function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void }) {
+function TelaAdmin({ onVoltar }: { onVoltar: () => void }) {
   const [usuarios, setUsuarios] = useState<PerfilAdmin[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [resettando, setResettando] = useState<string | null>(null);
@@ -2238,7 +1589,7 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
     setConfirmarId(null);
     setResettando(userId);
     const ok = await resetarPerfilAdmin(userId);
-    setMensagem(ok ? `✓ ${nome} resetado com sucesso` : `Não foi possível resetar ${nome}`);
+    setMensagem(ok ? `${nome} resetado com sucesso` : `Não foi possível resetar ${nome}`);
     setResettando(null);
     carregarTodosPerfis().then(setUsuarios);
     setTimeout(() => setMensagem(null), 4000);
@@ -2251,7 +1602,7 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
     for (const u of usuarios) {
       if (await resetarPerfilAdmin(u.id)) feitos++;
     }
-    setMensagem(`✓ ${feitos} de ${usuarios.length} usuários resetados`);
+    setMensagem(`${feitos} de ${usuarios.length} usuários resetados`);
     setCarregando(false);
     carregarTodosPerfis().then(setUsuarios);
     setTimeout(() => setMensagem(null), 4000);
@@ -2259,17 +1610,9 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
 
   return (
     <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: DS.bg }}>
-      <div className="status-bar" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-        <button onClick={onVoltar} style={{ background: "none", border: "none", color: DS.t1, cursor: "pointer", padding: "4px", display: "flex", alignItems: "center" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
-        <span style={{ fontSize: "16px", fontWeight: "700", color: DS.t0 }}>⚙ Painel Admin</span>
-        <span style={{ marginLeft: "auto", fontSize: "12px", color: DS.t3 }}>
-          {carregando ? "Carregando..." : `${usuarios.length} usuários`}
-        </span>
-      </div>
+      <Topo titulo="Painel Admin" onVoltar={onVoltar}><span className="badge badge-gray">{carregando ? "Carregando..." : `${usuarios.length} usuários`}</span></Topo>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 80px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 120px" }}>
         {mensagem && (
           <div style={{ background: DS.successBg, color: DS.success, border: `1px solid ${DS.success}`, padding: "12px 16px", borderRadius: "10px", marginBottom: "16px", fontSize: "13px", fontWeight: "600" }}>
             {mensagem}
@@ -2278,8 +1621,8 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
 
         {!carregando && usuarios.length <= 1 && (
           <div className="card-verbum" style={{ padding: "14px 16px", marginBottom: "16px", borderLeft: `4px solid ${DS.warn}` }}>
-            <p style={{ fontSize: "11px", fontWeight: "700", color: DS.warn, marginBottom: "6px" }}>⚠ MIGRAÇÃO SQL NECESSÁRIA</p>
-            <p style={{ fontSize: "12px", color: DS.t1, lineHeight: 1.6 }}>
+            <p style={{ fontSize: "13px", fontWeight: "700", color: DS.goldDk, marginBottom: "6px" }}>Falta atualizar o banco</p>
+            <p style={{ fontSize: "15px", color: DS.t1, lineHeight: 1.6 }}>
               Para ver e gerenciar todos os usuários, execute o arquivo <strong>supabase/01-funcoes-do-jogo.sql</strong> no painel SQL do Supabase.
             </p>
           </div>
@@ -2293,11 +1636,11 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
         ) : (
           <div className="card-verbum" style={{ padding: "16px", marginBottom: "16px", borderLeft: `4px solid ${DS.error}` }}>
             <p style={{ fontSize: "13px", fontWeight: "600", color: DS.error, marginBottom: "12px" }}>
-              ⚠ Isso vai resetar {usuarios.length} usuário(s). Confirmar?
+              Isso vai resetar {usuarios.length} usuário(s). Confirmar?
             </p>
             <div style={{ display: "flex", gap: "10px" }}>
-              <button onClick={() => setConfirmarTodos(false)} className="btn-outline" style={{ flex: 1, padding: "10px", fontSize: "12px" }}>Cancelar</button>
-              <button onClick={executarResetTodos} style={{ flex: 2, padding: "10px", fontSize: "12px", fontWeight: "700", borderRadius: "12px", border: "none", background: DS.errorForte, color: DS.white, cursor: "pointer" }}>Confirmar Reset Geral</button>
+              <button onClick={() => setConfirmarTodos(false)} className="btn-outline" style={{ flex: 1, padding: "10px", fontSize: "13px" }}>Cancelar</button>
+              <button onClick={executarResetTodos} style={{ flex: 2, padding: "10px", fontSize: "13px", fontWeight: "700", borderRadius: "12px", border: "none", background: DS.errorForte, color: DS.white, cursor: "pointer" }}>Confirmar Reset Geral</button>
             </div>
           </div>
         )}
@@ -2316,25 +1659,25 @@ function TelaAdmin({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void 
                       <span style={{ fontSize: "13px", fontWeight: "700", color: DS.t0 }}>{u.nome}</span>
                       {ehAdminUser && <span className="badge badge-purple">ADMIN</span>}
                     </div>
-                    <div style={{ fontSize: "11px", color: DS.t3, marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.email}</div>
+                    <div style={{ fontSize: "13px", color: DS.t3, marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.email}</div>
                   </div>
                   {confirmarId === u.id ? (
                     <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
-                      <button onClick={() => setConfirmarId(null)} className="btn-outline" style={{ padding: "5px 10px", fontSize: "10px" }}>✕</button>
-                      <button onClick={() => executarReset(u.id)} disabled={resettando === u.id} style={{ padding: "5px 10px", fontSize: "10px", fontWeight: "700", borderRadius: "8px", border: "none", background: DS.errorForte, color: DS.white, cursor: "pointer" }}>
+                      <button onClick={() => setConfirmarId(null)} className="btn-outline" style={{ padding: "5px 10px", fontSize: "13px" }}>Não</button>
+                      <button onClick={() => executarReset(u.id)} disabled={resettando === u.id} style={{ padding: "5px 10px", fontSize: "13px", fontWeight: "700", borderRadius: "8px", border: "none", background: DS.errorForte, color: DS.white, cursor: "pointer" }}>
                         {resettando === u.id ? "..." : "Confirmar"}
                       </button>
                     </div>
                   ) : (
-                    <button onClick={() => setConfirmarId(u.id)} className="btn-outline" style={{ padding: "5px 12px", fontSize: "11px", flexShrink: 0 }}>
+                    <button onClick={() => setConfirmarId(u.id)} className="btn-outline" style={{ padding: "5px 12px", fontSize: "13px", flexShrink: 0 }}>
                       Resetar
                     </button>
                   )}
                 </div>
-                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", fontSize: "11px", color: DS.t2 }}>
-                  <span>⭐ {u.xp.toLocaleString()} Maná</span>
-                  <span>💰 {u.talentos}</span>
-                  <span>🔥 {u.sequencia}d</span>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", fontSize: "13px", color: DS.t2 }}>
+                  <span>{u.xp.toLocaleString()} Maná</span>
+                  <span>{u.talentos} Talentos</span>
+                  <span>{u.sequencia} dias</span>
                   <span style={{ marginLeft: "auto", color: DS.t3 }}>Desde {dataReg}</span>
                 </div>
               </div>
@@ -2356,7 +1699,7 @@ function TelaSetup() {
           <h2 style={{ fontSize: "18px", fontWeight: "700", color: DS.t0 }}>Configurar Backend</h2>
           <p style={{ color: DS.t2, fontSize: "13px", marginTop: "6px" }}>Crie o arquivo <code style={{ background: DS.borderLt, padding: "2px 6px", borderRadius: "4px" }}>.env.local</code> na raiz do projeto</p>
         </div>
-        <div style={{ background: DS.bg, borderRadius: "10px", padding: "16px", fontFamily: "monospace", fontSize: "12px", color: "#a5f3fc", marginBottom: "16px", lineHeight: 1.8 }}>
+        <div style={{ background: DS.bg, borderRadius: "10px", padding: "16px", fontFamily: "monospace", fontSize: "13px", color: DS.t0, marginBottom: "16px", lineHeight: 1.8 }}>
           <div style={{ color: DS.t3, marginBottom: "4px" }}># .env.local</div>
           <div>NEXT_PUBLIC_SUPABASE_URL=<span style={{ color: DS.sky }}>https://xxx.supabase.co</span></div>
           <div>NEXT_PUBLIC_SUPABASE_ANON_KEY=<span style={{ color: DS.sky }}>sua_chave_aqui</span></div>
@@ -2542,7 +1885,7 @@ function Jogo() {
   function abrirTrilha(t: Trilha) {
     setTrilha(t);
     gravarLocal("gq_trilha", t);
-    setTela("mapa");
+    setTela("home");
   }
 
   async function handleSair() {
@@ -2571,7 +1914,7 @@ function Jogo() {
   if (tela === "criar_personagem" && perfil) return (
     <TelaCriarPersonagem
       perfil={perfil}
-      onVoltar={localStorage.getItem("gq_novo_usuario") === "1" ? undefined : () => setTela("home")}
+      onVoltar={localStorage.getItem("gq_novo_usuario") === "1" ? undefined : () => setTela("perfil")}
       onConcluir={(avatar, salvou) => {
         setPerfil(p => p ? { ...p, avatar } : p);
         setFalhaSalvar(!salvou);
@@ -2591,46 +1934,53 @@ function Jogo() {
   let conteudo: React.ReactNode = null;
   if (tela === "home") conteudo = (
     <TelaHome
-      perfil={perfil}
-      ultimaTrilha={trilha}
-      completos={progressoIds}
-      vidas={vidasAtivas}
-      onEscolher={t => { abrirTrilha(t); }}
-      onArmadura={() => setTela("armadura")}
-      onPersonagem={() => setTela("criar_personagem")}
-      onRanking={() => setTela("ranking")}
-      onTrilhas={() => setTela("trilhas")}
-      onMissoes={() => setTela("missoes")}
-      onSair={handleSair}
-      missaoConcluidaHoje={missaoConcluidaHoje}
-      onAdmin={ADMIN_EMAILS.includes(perfil.email) ? () => setTela("admin") : undefined}
-      onPlanos={() => setTela("planos")}
+      key={trilha}
+      perfil={perfil} vidas={vidasAtivas} trilha={trilha}
+      completos={progressoIds} progressoEtapas={progressoEtapas}
       visitante={perfil.id === ID_DEMO}
+      onTrilhas={() => setTela("trilhas")}
       onEntrar={() => setTela("login")}
+      onEtapa={(cap, idx) => {
+        if (vidasAtivas <= 0) { setTela("sem_vidas"); return; }
+        setCapitulo(cap); setEtapaAtual(idx);
+        setLendoHistoria(historiaDaEtapa(trilha, cap.id, idx).length > 0);
+        setTela("jogo");
+      }}
+    />
+  );
+  else if (tela === "perfil") conteudo = (
+    <TelaPerfil
+      perfil={perfil} visitante={perfil.id === ID_DEMO}
+      onPersonagem={() => setTela("criar_personagem")}
+      onPlanos={() => setTela("planos")}
+      onSair={handleSair}
+      onEntrar={() => setTela("login")}
+      onAdmin={ADMIN_EMAILS.includes(perfil.email) ? () => setTela("admin") : undefined}
     />
   );
   else if (tela === "armadura") conteudo = (
-    <TelaArmadura perfil={perfil} onVoltar={() => setTela("home")} />
+    <TelaArmadura perfil={perfil} />
   );
   else if (tela === "trilhas") conteudo = (
     <TelaTrilhas
+      atual={trilha} completos={progressoIds}
       onEscolher={t => { abrirTrilha(t); }}
       onVoltar={() => setTela("home")}
     />
   );
   else if (tela === "ranking") conteudo = (
-    <TelaRanking perfil={perfil} onVoltar={() => setTela("home")} />
+    <TelaRanking perfil={perfil} />
   );
   else if (tela === "admin" && ADMIN_EMAILS.includes(perfil.email)) conteudo = (
-    <TelaAdmin perfil={perfil} onVoltar={() => setTela("home")} />
+    <TelaAdmin onVoltar={() => setTela("perfil")} />
   );
   else if (tela === "planos") conteudo = (
-    <TelaPlanos onVoltar={() => setTela("home")} />
+    <TelaPlanos onVoltar={() => setTela("perfil")} />
   );
   else if (tela === "sem_vidas") conteudo = (
     <TelaSemVidas
       minutosProxima={minutosProxVida(perfil)}
-      onVoltar={() => setTela("mapa")}
+      onVoltar={() => setTela("home")}
       onPremium={() => setTela("planos")}
     />
   );
@@ -2642,35 +1992,13 @@ function Jogo() {
       onVoltar={() => setTela("home")}
     />
   );
-  else if (tela === "mapa") conteudo = (
-    <TelaMapa
-      trilha={trilha} perfil={perfil} vidas={vidasAtivas}
-      progressoCompleto={progressoIds}
-      progressoEtapas={progressoEtapas}
-      onCapitulo={(cap) => {
-        if (vidasAtivas <= 0) { setTela("sem_vidas"); return; }
-        setCapitulo(cap);
-        setTela("etapas");
-      }}
-      onVoltar={() => setTela("home")}
-    />
-  );
-  else if (tela === "etapas" && capitulo) conteudo = (
-    <TelaEtapas
-      capitulo={capitulo}
-      trilha={trilha}
-      progressoEtapas={progressoEtapas[`${trilha}_${capitulo.id}`] ?? 0}
-      onEtapa={(idx) => { if (vidasAtivas <= 0) { setTela("sem_vidas"); return; } setEtapaAtual(idx); setLendoHistoria(historiaDaEtapa(trilha, capitulo.id, idx).length > 0); setTela("jogo"); }}
-      onVoltar={() => setTela("mapa")}
-    />
-  );
   else if (tela === "jogo" && capitulo && lendoHistoria) conteudo = (
     <TelaHistoria
       titulo={capitulo.titulo}
       falas={historiaDaEtapa(trilha, capitulo.id, etapaAtual)}
-      personagem={<Personagem nome={PERSONAGEM_DO_CAPITULO[`${trilha}_${capitulo.id}`] ?? TRILHAS[trilha].rosto} altura={210} />}
+      personagem={<PersonagemVivo nome={PERSONAGEM_DO_CAPITULO[`${trilha}_${capitulo.id}`] ?? TRILHAS[trilha].rosto} gesto="fala" largura={260} />}
       onFim={() => { sfxClick(); setLendoHistoria(false); }}
-      onFechar={() => setTela("etapas")}
+      onFechar={() => setTela("home")}
     />
   );
   else if (tela === "jogo" && capitulo) conteudo = (
@@ -2681,12 +2009,13 @@ function Jogo() {
       onConcluir={handleConcluirQuiz}
       onPerderVida={handlePerderVida}
       onSemVidas={() => setTela("sem_vidas")}
-      onFechar={() => setTela("etapas")}
+      onFechar={() => setTela("home")}
     />
   );
   else if (tela === "resultado") conteudo = (
     <TelaResultado
       capitulo={capitulo!}
+      narrador={PERSONAGEM_DO_CAPITULO[`${trilha}_${capitulo!.id}`]}
       perfil={perfil}
       nivelAntes={resultadoState.nivelAntes}
       capituloCompleto={resultadoState.capituloCompleto}
@@ -2698,7 +2027,7 @@ function Jogo() {
       repetido={resultadoState.repetido}
       novasPecas={resultadoState.novasPecas}
       onReiniciar={() => setTela(vidasAtivas <= 0 ? "sem_vidas" : "jogo")}
-      onVoltar={() => setTela(resultadoState.capituloCompleto ? "mapa" : "etapas")}
+      onVoltar={() => setTela("home")}
     />
   );
 
@@ -2712,15 +2041,7 @@ function Jogo() {
         </div>
       )}
       {mostrarNav && (
-        <BarraNavGlobal
-          tela={tela}
-          onHome={() => setTela("home")}
-          onMissoes={() => setTela("missoes")}
-          onPlanos={() => setTela("planos")}
-          onRanking={() => setTela("ranking")}
-          onArmadura={() => setTela("armadura")}
-          missaoConcluidaHoje={missaoConcluidaHoje}
-        />
+        <BarraNavGlobal tela={tela} onIr={setTela} missaoPendente={!missaoConcluidaHoje} perfil={perfil} />
       )}
     </>
   );
