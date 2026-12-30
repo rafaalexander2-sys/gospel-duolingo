@@ -10,7 +10,12 @@ function escurecer(hex: string, fator: number) {
 
 const NA_CABECA = "faixa_dourada";
 
-function montarCamadas(a: Avatar, armadura: ArmaduraPecas, nivel: number): string {
+export type Humor = "calmo" | "feliz" | "triste";
+
+// Pálpebras por cima dos olhos. O CSS (.avatar-vivo) faz piscar.
+const PALPEBRAS = '<g class="palpebras"><circle cx="205" cy="322" r="57" fill="{pele}"/><circle cx="348" cy="322" r="57" fill="{pele}"/></g>';
+
+function montarCamadas(a: Avatar, armadura: ArmaduraPecas, nivel: number, humor?: Humor): string {
   const eq = a.usarArmadura ? equipamento(armadura, nivel) : {};
   const versao = nivel >= 40 ? 40 : 30;
   const pele = PELES.find(p => p.id === a.pele)!;
@@ -44,20 +49,22 @@ function montarCamadas(a: Avatar, armadura: ArmaduraPecas, nivel: number): strin
     calca: a.corRoupa === "azul" ? "#22232A" : "#1E4FA6", sapato: "#E9E9EC",
   };
   return camadas
-    .map(c => (c && PECAS_AVATAR[c]) || "")
+    .map(c => ((c && PECAS_AVATAR[c]) || "") + (c === "base" && humor ? PALPEBRAS : ""))
     .join("")
     .replace(/\{(\w+)\}/g, (_, c) => cores[c]);
 }
 
-export function AvatarSvg({ avatar, armadura = {}, nivel = 1, altura = 80, rosto = false }: {
-  avatar: Avatar; armadura?: ArmaduraPecas; nivel?: number; altura?: number; rosto?: boolean;
+// Com `humor`, o avatar respira, pisca e reage. Sem, fica parado (miniaturas e listas).
+export function AvatarSvg({ avatar, armadura = {}, nivel = 1, altura = 80, rosto = false, humor }: {
+  avatar: Avatar; armadura?: ArmaduraPecas; nivel?: number; altura?: number; rosto?: boolean; humor?: Humor;
 }) {
   const caixa = rosto ? "-26 -50 606 606" : "-40 -110 700 980";
   return (
     <svg
       viewBox={caixa} height={altura} width={Math.round(altura * (rosto ? 1 : 700 / 980))}
-      role="img" aria-label="Avatar" style={{ display: "block", flexShrink: 0 }}
-      dangerouslySetInnerHTML={{ __html: montarCamadas(avatar, armadura, nivel) }}
+      role="img" aria-label="Avatar" className={humor && `avatar-vivo avatar-${humor}`}
+      style={{ display: "block", flexShrink: 0, overflow: humor ? "visible" : undefined }}
+      dangerouslySetInnerHTML={{ __html: montarCamadas(avatar, armadura, nivel, humor) }}
     />
   );
 }

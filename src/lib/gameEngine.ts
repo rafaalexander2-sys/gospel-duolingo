@@ -1,4 +1,5 @@
 import type { Avatar } from "@/lib/avatar";
+import type { TrilhaId } from "@/data";
 import { supabase, Perfil, ArmaduraPecas } from "./supabase";
 
 export const VIDAS_MAX = 5;
@@ -15,7 +16,7 @@ export const TALENTOS_LOGIN_DIARIO = 10;
 
 // Mesma regra da função concluir_etapa no banco. `melhor` é o recorde anterior de acertos na etapa.
 export function ganhoDoQuiz(acertos: number, total: number, melhor?: number) {
-  const valor = (n: number, porAcerto: number, bonus: number) => n * porAcerto + (n === total ? bonus : 0);
+  const valor = (n: number, porAcerto: number, bonus: number) => Math.min(n, total) * porAcerto + (n >= total ? bonus : 0);
   const xp = valor(acertos, XP_QUESTAO_CERTA, XP_BONUS_CAPITULO_PERFEITO);
   const talentos = valor(acertos, TALENTOS_QUESTAO_CERTA, TALENTOS_CAPITULO_COMPLETO);
   if (melhor === undefined) return { xp, talentos };
@@ -142,13 +143,13 @@ export const PECAS_ARMADURA: PecaArmadura[] = [
 
 export function verificarArmaduraDesbloqueios(
   perfil: Perfil,
-  totalCapitulosCompletos: { VT: number; NT: number; JESUS: number }
+  totalCapitulosCompletos: Record<TrilhaId, number>
 ): ArmaduraPecas {
   const atual = perfil.armadura;
   const total = totalCapitulosCompletos;
 
   return {
-    calcados: atual.calcados || total.VT >= 1 || total.NT >= 1 || total.JESUS >= 1,
+    calcados: atual.calcados || Object.values(total).some(n => n >= 1),
     cinto: atual.cinto || perfil.sequencia_max >= 7,
     escudo: atual.escudo || total.VT >= 9,
     espada: atual.espada || total.NT >= 9,
@@ -156,7 +157,7 @@ export function verificarArmaduraDesbloqueios(
     couraca:
       atual.couraca ||
       !!(
-        (atual.calcados || total.VT >= 1 || total.NT >= 1 || total.JESUS >= 1) &&
+        (atual.calcados || Object.values(total).some(n => n >= 1)) &&
         (atual.cinto || perfil.sequencia_max >= 7) &&
         (atual.escudo || total.VT >= 9) &&
         (atual.espada || total.NT >= 9) &&
@@ -178,7 +179,7 @@ async function chamarPerfil(funcao: string, args?: Record<string, unknown>): Pro
 export const iniciarSessao = () => chamarPerfil("iniciar_sessao");
 export const perderVida = () => chamarPerfil("perder_vida");
 export const concluirMissao = (missaoId: string) => chamarPerfil("concluir_missao", { p_missao: missaoId });
-export const concluirEtapa = (trilha: "VT" | "NT" | "JESUS", capitulo: number, etapa: number, acertos: number) =>
+export const concluirEtapa = (trilha: TrilhaId, capitulo: number, etapa: number, acertos: number) =>
   chamarPerfil("concluir_etapa", { p_trilha: trilha, p_capitulo: capitulo, p_etapa: etapa, p_acertos: acertos });
 
 // Melhor resultado de cada etapa: chave "VT_1_0" (trilha, capítulo, etapa)

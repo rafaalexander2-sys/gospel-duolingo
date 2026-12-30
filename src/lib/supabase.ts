@@ -56,7 +56,7 @@ export interface ArmaduraPecas {
 export interface Progresso {
   id: string;
   user_id: string;
-  trilha: "VT" | "NT" | "JESUS";
+  trilha: "VT" | "NT" | "JESUS" | "HEROIS";
   capitulo_id: string;
   completo: boolean;
   pontuacao: number;

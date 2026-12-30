@@ -8,7 +8,9 @@ export type TipoQuestao =
   | "qual_numero"
   | "qual_livro"
   | "personagem_misterio"
-  | "verdade_mito";
+  | "verdade_mito"
+  | "montar_versiculo"
+  | "combinar_pares";
 
 export interface QuestaoBase {
   tipo: TipoQuestao;
@@ -85,6 +87,20 @@ export interface QuestaoVerdadeMito extends QuestaoBase {
   fato: boolean;    // true = é verdade, false = é mito
 }
 
+export interface QuestaoMontarVersiculo extends QuestaoBase {
+  tipo: "montar_versiculo";
+  versiculo: string;
+  referencia: string;
+  extras: string[];   // palavras que não fazem parte
+  pecas?: string[];   // palavras embaralhadas, preenchidas por prepararQuestao
+}
+
+export interface QuestaoCombinarPares extends QuestaoBase {
+  tipo: "combinar_pares";
+  enunciado: string;
+  pares: [string, string][];
+}
+
 export type Questao =
   | QuestaoFatoFake
   | QuestaoMultiplaEscolha
@@ -95,7 +111,9 @@ export type Questao =
   | QuestaoQualNumero
   | QuestaoQualLivro
   | QuestaoPersonagemMisterio
-  | QuestaoVerdadeMito;
+  | QuestaoVerdadeMito
+  | QuestaoMontarVersiculo
+  | QuestaoCombinarPares;
 
 export interface Capitulo {
   id: number;

@@ -2,7 +2,7 @@
 
 # Discypulo — Contexto do Projeto
 
-App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"use client"`), React 19, Supabase (auth + banco), TypeScript. Todo o app vive em um único arquivo: `src/app/page.tsx` (~2500 linhas).
+App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"use client"`), React 19, Supabase (auth + banco), TypeScript. Todo o app vive em um único arquivo: `src/app/page.tsx` (~2700 linhas); efeitos e exercícios animados em `src/components/Efeitos.tsx`.
 
 ## Arquitetura resumida
 
@@ -108,9 +108,21 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 
 ---
 
+### [2026-12-30] Lições curtas, animação e trilha Heróis da Fé
+
+- Conteúdo entra só por `src/data/index.ts` (`TRILHAS`): divide capítulos de 15 perguntas em 3 etapas de 5, embaralha as alternativas a cada partida e transforma parte dos versículos de completar em montar com blocos
+- Trilha `HEROIS` (capítulos 201 a 208) em `herois-da-fe.ts`. Falas antes de cada etapa em `historias.ts`
+- Exercícios novos: `montar_versiculo` e `combinar_pares` (até 2 erros)
+- Avatar com `humor` (calmo, feliz, triste) respira, pisca e reage; sem a propriedade fica parado. Animações no fim de `globals.css`, desligadas com `prefers-reduced-motion`
+- Resultado em passos: pontos, nível novo, peça da armadura, chama (uma vez por dia)
+- SQL: `05-licoes-curtas.sql`. **AINDA NÃO EXECUTADO no Supabase.** Executar junto com a publicação: sem ele, contas logadas não salvam etapas 2 e 3 nem a trilha nova
+- Tela Premium avisa que a assinatura não está aberta. Nenhum benefício Premium existe no código
+- Textos do app sem travessão
+
+---
+
 ## Ideias de novas trilhas
 
-- **Heróis da Fé**
 - **Discípulos**
 
 ## Pendências / próximos passos conhecidos

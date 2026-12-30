@@ -35,10 +35,12 @@ function tone(
 
 // ── Efeitos sonoros ────────────────────────────────────────────────
 
-export function sfxAcerto() {
-  tone(523.25, 0.12, 0.22);
-  tone(659.25, 0.12, 0.22, "sine", 0.10);
-  tone(783.99, 0.22, 0.22, "sine", 0.20);
+// Cada acerto seguido sobe um semitom, até o quinto
+export function sfxAcerto(combo = 1) {
+  const sobe = 2 ** (Math.min(Math.max(combo - 1, 0), 4) / 12);
+  tone(523.25 * sobe, 0.12, 0.22);
+  tone(659.25 * sobe, 0.12, 0.22, "sine", 0.10);
+  tone(783.99 * sobe, 0.22, 0.22, "sine", 0.20);
 }
 
 export function sfxErro() {
