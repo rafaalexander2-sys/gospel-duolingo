@@ -155,7 +155,7 @@ App de gamificação bíblica estilo Duolingo. Stack: Next.js 16 (App Router, `"
 - Nos temas a lacuna continua lacuna; quem escreve decide o que é de montar e põe em `aceitas` as outras ordens válidas
 - Conferido com o texto da Almeida. Apocalipse cobra só o que está escrito e as ligações com o Antigo Testamento, sem tomar lado sobre milênio, besta ou arrebatamento
 - Personagens novos: `joao`, `andre`, `mateus`, `tome` e `profeta`
-- SQL: `07-temas.sql`. **Ainda não executado no Supabase. Executar antes de publicar**, senão o banco recusa as lições dos temas
+- SQL: `07-temas.sql`. Executado no Supabase em 2026-12-30
 
 ---
 
